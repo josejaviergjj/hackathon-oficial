@@ -332,3 +332,53 @@ button.grande {
   background: var(--bg);
   border: 1px solid var(--border);
 }
+
+/* ---------- Conexión ---------- */
+.conexion {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.conexion__estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+.punto {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.conexion--ok {
+  color: var(--ok);
+}
+.conexion--off {
+  color: var(--bad);
+}
+.conexion--off .punto {
+  animation: latido 1s ease-in-out infinite;
+}
+@keyframes latido {
+  50% {
+    opacity: 0.25;
+  }
+}
+.conexion__pendientes {
+  color: var(--warn);
+  border-color: var(--warn);
+  font-weight: 600;
+}
+.rechazadas {
+  border-color: var(--bad);
+  margin-bottom: 1rem;
+}
+.rechazadas ul {
+  margin: 0.5rem 0;
+  padding-left: 1.2rem;
+}

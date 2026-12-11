@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ApiError, crearVenta, getListas, getProductos, mensajeDeError } from '../api'
+import { ApiError, getListas, getProductos, mensajeDeError } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { mensajeErrorVenta } from '../cobro'
+import { guardarCatalogo, useCola, vender } from '../cola'
+import { useRed } from '../red'
 import { bs, r2, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
 import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
@@ -20,17 +22,19 @@ export function Caja({ standId, tasa, config }: Props) {
   const [carrito, setCarrito] = useState<Record<string, number>>({})
   /** id de la venta: se crea al pulsar Cobrar y se reusa si hay que reintentar. */
   const [ventaId, setVentaId] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
+  const [aviso, setAviso] = useState<{ tipo: 'exito' | 'aviso' | 'error'; texto: string } | null>(null)
+  const { versionCatalogo } = useCola()
+  const { enLinea } = useRed()
 
-  function guardarProductos(lista: Producto[]) {
-    guardar(CLAVES.productos(standId), lista)
-    setProductos(lista)
-  }
+  // El catálogo guardado cambia al vender o al sincronizar: lo releemos.
+  useEffect(() => {
+    setProductos(leer(CLAVES.productos(standId), []))
+  }, [standId, versionCatalogo])
 
   async function cargar() {
     try {
       const [ps, ls] = await Promise.all([getProductos(standId), getListas(standId)])
-      guardarProductos(ps)
+      guardarCatalogo(standId, ps)
       guardar(CLAVES.listas(standId), ls)
       setListas(ls)
     } catch {
@@ -38,10 +42,11 @@ export function Caja({ standId, tasa, config }: Props) {
     }
   }
 
+  // Al abrir la caja y cada vez que vuelve la conexión.
   useEffect(() => {
-    cargar()
+    if (enLinea) cargar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [standId])
+  }, [standId, enLinea])
 
   const items: ItemVenta[] = useMemo(
     () => Object.entries(carrito).map(([productoId, cantidad]) => ({ productoId, cantidad })),
@@ -62,25 +67,25 @@ export function Caja({ standId, tasa, config }: Props) {
   async function confirmar(pagos: Pago[], vuelto: ParteVuelto[]) {
     if (!ventaId || !tasa) return
     try {
-      const venta = await crearVenta({
+      const r = await vender({
         id: ventaId,
         standId,
         hechaEn: new Date().toISOString(),
-        tasa: tasa.bsPorUsd,
+        tasa: tasa.bsPorUsd, // la tasa guardada en el dispositivo
         listaId,
         items,
         pagos,
         vuelto,
         sinConexion: false,
       })
-      // El stock baja también en el catálogo guardado.
-      guardarProductos(
-        productos.map((p) => ({ ...p, stock: p.stock - (carrito[p.id] ?? 0) })),
-      )
       setCarrito({})
       setVentaId(null)
-      setAviso({ tipo: 'exito', texto: `Venta registrada: ${usd(venta.totalUsd)} · ${bs(venta.totalBs)}` })
-      cargar()
+      setAviso(
+        r.tipo === 'en_linea'
+          ? { tipo: 'exito', texto: `Venta registrada: ${usd(r.venta.totalUsd)} · ${bs(r.venta.totalBs)}` }
+          : { tipo: 'aviso', texto: `Venta guardada sin internet (${usd(total)}). Se sube sola al volver la conexión.` },
+      )
+      if (r.tipo === 'en_linea') cargar()
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.codigo === 'SIN_STOCK') cargar()

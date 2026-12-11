@@ -4,6 +4,7 @@
 
 import { CLAVES, guardar, leer } from './almacenLocal'
 import { responderFalso } from './mock'
+import { marcarExito, marcarFallo, sePuedeIntentar } from './red'
 import type {
   Config,
   ListaPrecios,
@@ -58,6 +59,20 @@ export function setToken(t: string | null): void {
 const TIEMPO_MAXIMO_MS = 15000
 
 async function request<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  // "Simular sin internet" o navegador sin red: ni lo intentamos.
+  if (!sePuedeIntentar()) throw new SinConexionError()
+  try {
+    const r = await llamar<T>(metodo, ruta, cuerpo)
+    marcarExito()
+    return r
+  } catch (e) {
+    if (e instanceof SinConexionError) marcarFallo()
+    else if (e instanceof ApiError) marcarExito() // el servidor respondió
+    throw e
+  }
+}
+
+async function llamar<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
   let estado: number
   let datos: unknown
 

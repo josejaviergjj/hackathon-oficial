@@ -3,6 +3,9 @@ import { ApiError, getConfig, getTasa, getYo, setToken } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
 import { Caja } from './pantallas/Caja'
+import { AvisoRechazadas, IndicadorConexion } from './pantallas/Conexion'
+import { useCola } from './cola'
+import { useRed } from './red'
 import { Login } from './pantallas/Login'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
@@ -27,6 +30,8 @@ function App() {
   const [config, setConfig] = useState<Config | null>(() => leer(CLAVES.config, null))
   const [tasa, setTasa] = useState<Tasa | null>(() => leer(CLAVES.tasa, null))
   const [vista, setVista] = useState<Vista | null>(null)
+  const { enLinea } = useRed()
+  const { cola } = useCola()
 
   const salir = useCallback(() => {
     borrar(CLAVES.sesion)
@@ -50,9 +55,13 @@ function App() {
     }
   }, [salir])
 
+  // Al entrar, al volver la conexión y cada minuto (la tasa automática puede cambiar).
   useEffect(() => {
-    if (sesion) refrescar()
-  }, [sesion, refrescar])
+    if (!sesion || !enLinea) return
+    refrescar()
+    const id = setInterval(refrescar, 60_000)
+    return () => clearInterval(id)
+  }, [sesion, enLinea, refrescar])
 
   function entrar(s: Sesion) {
     guardar(CLAVES.sesion, s)
@@ -78,7 +87,14 @@ function App() {
         <div className="barra__tasa" title="Tasa del día">
           {tasa ? <>1 $ = {bs(tasa.bsPorUsd)}</> : 'Sin tasa'}
         </div>
-        <button onClick={salir}>Salir</button>
+        <IndicadorConexion />
+        <button
+          onClick={() => {
+            if (cola.length === 0 || confirm(`Hay ${cola.length} ventas sin subir. Se subirán cuando vuelvas a entrar. ¿Salir igual?`)) salir()
+          }}
+        >
+          Salir
+        </button>
       </header>
 
       <nav className="menu">
@@ -90,6 +106,7 @@ function App() {
       </nav>
 
       <main className="contenido">
+        <AvisoRechazadas />
         {!config && <p className="muted">Cargando configuración…</p>}
         {actual === 'caja' && usuario.standId ? (
           <Caja standId={usuario.standId} tasa={tasa} config={config} />
