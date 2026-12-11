@@ -560,3 +560,163 @@ button.grande {
 .turno .cifra span:last-child {
   color: var(--muted);
 }
+
+/* ---------- Historial de ventas ---------- */
+.historial {
+  display: grid;
+  gap: 0.5rem;
+}
+.venta {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.7rem 1rem;
+}
+.venta__info {
+  display: grid;
+  min-width: 0;
+}
+.venta__total {
+  font-size: 1.1rem;
+}
+.venta--anulada .venta__info strong,
+.venta--anulada .venta__info .muted,
+.venta--anulada .venta__total {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+@media (max-width: 640px) {
+  .venta {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+/* ---------- Recibo ---------- */
+.recibo-fondo {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 50;
+}
+.recibo-ventana {
+  display: grid;
+  gap: 0.75rem;
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+}
+.recibo {
+  background: #fffdf7;
+  color: #1c1917;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.9rem;
+  padding: 1.1rem 1rem 1.4rem;
+  border-radius: 6px;
+  display: grid;
+  gap: 0.6rem;
+  /* borde de ticket cortado */
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 51% repeat-x,
+    linear-gradient(#000 0 0) top / 100% 50% no-repeat;
+}
+.recibo header {
+  text-align: center;
+  border-bottom: 1px dashed #a8a29e;
+  padding-bottom: 0.5rem;
+}
+.recibo header strong {
+  font-size: 1.05rem;
+}
+.recibo table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.recibo td {
+  padding: 0.2rem 0;
+  vertical-align: top;
+}
+.recibo .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.recibo__total {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 1.1rem;
+  border-top: 1px dashed #a8a29e;
+  padding-top: 0.5rem;
+  text-align: right;
+}
+.recibo__bloque {
+  display: grid;
+  gap: 0.15rem;
+  border-top: 1px dashed #a8a29e;
+  padding-top: 0.5rem;
+}
+.recibo__fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-left: 0.6rem;
+}
+.recibo footer {
+  text-align: center;
+  margin-top: 0.3rem;
+}
+.recibo__anulada {
+  margin-top: 0.3rem;
+  font-weight: 700;
+  color: #b91c1c;
+}
+.recibo--anulada table,
+.recibo--anulada .recibo__total {
+  text-decoration: line-through;
+}
+.recibo-acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.recibo-acciones .whatsapp {
+  grid-column: 1 / -1;
+}
+a.boton {
+  display: block;
+  text-align: center;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+a.whatsapp {
+  background: #25d366;
+  color: #052e16;
+}
+
+/* Imprimir: solo el ticket, a 58 mm */
+@media print {
+  @page {
+    size: 58mm auto;
+    margin: 2mm;
+  }
+  body:has(.recibo-fondo) * {
+    visibility: hidden;
+  }
+  body:has(.recibo-fondo) .recibo,
+  body:has(.recibo-fondo) .recibo * {
+    visibility: visible;
+  }
+  body:has(.recibo-fondo) .recibo {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 54mm;
+    padding: 0;
+    font-size: 9pt;
+    background: #fff;
+    mask: none;
+  }
+}

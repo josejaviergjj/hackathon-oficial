@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, getConfig, getTasa, getYo, setToken } from './api'
+import { ApiError, getConfig, getStand, getTasa, getYo, setToken } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
 import { Caja } from './pantallas/Caja'
@@ -11,15 +11,17 @@ import { Login } from './pantallas/Login'
 import { ReporteDelStand, ReporteGeneralVista } from './pantallas/Reportes'
 import { Stands } from './pantallas/Stands'
 import { TasaVista } from './pantallas/TasaVista'
+import { Ventas } from './pantallas/Ventas'
 import { Turno } from './pantallas/Turno'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 
-type Vista = 'caja' | 'turno' | 'inventario' | 'reporte' | 'tasa' | 'stands' | 'general'
+type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'reporte' | 'tasa' | 'stands' | 'general'
 
 const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
   emprendedor: [
     { id: 'caja', texto: '🧾 Caja' },
+    { id: 'ventas', texto: '📋 Ventas de hoy' },
     { id: 'turno', texto: '💵 Abrir/cerrar caja' },
     { id: 'inventario', texto: '📦 Inventario' },
     { id: 'reporte', texto: '📊 Reporte del día' },
@@ -36,6 +38,10 @@ function App() {
   const [config, setConfig] = useState<Config | null>(() => leer(CLAVES.config, null))
   const [tasa, setTasa] = useState<Tasa | null>(() => leer(CLAVES.tasa, null))
   const [vista, setVista] = useState<Vista | null>(null)
+  const [standNombre, setStandNombre] = useState<string>(() => {
+    const id = leer<Sesion | null>(CLAVES.sesion, null)?.usuario.standId
+    return (id && leer<{ nombre: string } | null>(CLAVES.stand(id), null)?.nombre) || 'Caja de feria'
+  })
   /** Organizador: stand cuyo reporte está mirando. */
   const [standVisto, setStandVisto] = useState<string | null>(null)
   const { enLinea } = useRed()
@@ -59,6 +65,12 @@ function App() {
       setConfig(c)
       setTasa(t)
       await getYo()
+      const standId = leer<Sesion | null>(CLAVES.sesion, null)?.usuario.standId
+      if (standId) {
+        const s = await getStand(standId)
+        guardar(CLAVES.stand(standId), s)
+        setStandNombre(s.nombre)
+      }
     } catch (e) {
       if (e instanceof ApiError && e.estado === 401) salir()
     }
@@ -90,7 +102,7 @@ function App() {
         <div className="barra__quien">
           <strong>{usuario.nombre}</strong>
           <span className="muted pequeno">
-            {usuario.rol === 'organizador' ? 'Organizador' : `Stand ${usuario.standId}`}
+            {usuario.rol === 'organizador' ? 'Organizador' : standNombre}
           </span>
         </div>
         <div className="barra__tasa" title="Tasa del día">
@@ -131,7 +143,8 @@ function App() {
           </>
         ) : (
           <>
-            {actual === 'caja' && usuario.standId && <Caja standId={usuario.standId} tasa={tasa} config={config} />}
+            {actual === 'caja' && usuario.standId && <Caja standId={usuario.standId} standNombre={standNombre} tasa={tasa} config={config} />}
+            {actual === 'ventas' && usuario.standId && <Ventas standId={usuario.standId} standNombre={standNombre} config={config} />}
             {actual === 'turno' && usuario.standId && <Turno standId={usuario.standId} />}
             {actual === 'inventario' && usuario.standId && <Inventario standId={usuario.standId} tasa={tasa} />}
             {actual === 'reporte' && usuario.standId && <ReporteDelStand standId={usuario.standId} config={config} />}

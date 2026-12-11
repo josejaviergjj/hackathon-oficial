@@ -8,15 +8,18 @@ import { ahoraVenezuela, bs, r2, STOCK_MINIMO, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
 import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
 import { BotonVerQR } from '../catalogo'
+import { reciboDeLocal, reciboDeVenta, type DatosRecibo } from '../recibo'
 import { Cobro } from './Cobro'
+import { Recibo } from './Recibo'
 
 interface Props {
   standId: string
+  standNombre: string
   tasa: Tasa | null
   config: Config | null
 }
 
-export function Caja({ standId, tasa, config }: Props) {
+export function Caja({ standId, standNombre, tasa, config }: Props) {
   const [productos, setProductos] = useState<Producto[]>(() => leer(CLAVES.productos(standId), []))
   const [listas, setListas] = useState<ListaPrecios[]>(() => leer(CLAVES.listas(standId), [LISTA_BASE]))
   const [listaId, setListaId] = useState('base')
@@ -24,6 +27,7 @@ export function Caja({ standId, tasa, config }: Props) {
   /** id de la venta: se crea al pulsar Cobrar y se reusa si hay que reintentar. */
   const [ventaId, setVentaId] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'aviso' | 'error'; texto: string } | null>(null)
+  const [recibo, setRecibo] = useState<DatosRecibo | null>(null)
   const { versionCatalogo } = useCola()
   const { enLinea } = useRed()
 
@@ -68,7 +72,7 @@ export function Caja({ standId, tasa, config }: Props) {
   async function confirmar(pagos: Pago[], vuelto: ParteVuelto[]) {
     if (!ventaId || !tasa) return
     try {
-      const r = await vender({
+      const nueva = {
         id: ventaId,
         standId,
         hechaEn: ahoraVenezuela(),
@@ -78,7 +82,9 @@ export function Caja({ standId, tasa, config }: Props) {
         pagos,
         vuelto,
         sinConexion: false,
-      })
+      }
+      const r = await vender(nueva)
+      setRecibo(r.tipo === 'en_linea' ? reciboDeVenta(r.venta, standNombre) : reciboDeLocal(nueva, productos, standNombre))
       setCarrito({})
       setVentaId(null)
       setAviso(
@@ -200,6 +206,7 @@ export function Caja({ standId, tasa, config }: Props) {
           </button>
         )}
       </aside>
+      {recibo && <Recibo datos={recibo} config={config} onCerrar={() => setRecibo(null)} />}
     </div>
   )
 }
