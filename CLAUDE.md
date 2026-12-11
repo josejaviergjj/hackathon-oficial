@@ -47,6 +47,8 @@ Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
 
 ## Cómo correr el proyecto
 <!-- Cada rol actualiza su parte cuando tenga el setup -->
-- Frontend: por definir
+- Frontend: `cd frontend && npm install && npm run dev` → http://localhost:5173
+  (llama a la API en `VITE_API_URL`, por defecto `http://localhost:3001/api`;
+  todas las llamadas viven en `frontend/src/api.ts`; detalles en `frontend/README.md`)
 - Backend: `cd backend && npm install && npm run dev` → http://localhost:3001/api
   (detalles y cómo añadir endpoints en `backend/README.md`)

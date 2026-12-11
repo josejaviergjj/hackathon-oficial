@@ -1,0 +1,80 @@
+.health {
+  max-width: 480px;
+  margin: 15vh auto 0;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.health h1 {
+  font-size: 1.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 1.1rem;
+  border: 1px solid var(--border);
+}
+
+.dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status--ok {
+  color: var(--ok);
+}
+.status--ok .dot {
+  background: var(--ok);
+}
+
+.status--error {
+  color: var(--bad);
+}
+.status--error .dot {
+  background: var(--bad);
+}
+
+.status--checking .dot {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.detail {
+  margin-top: 0.75rem;
+  color: var(--bad);
+}
+
+.meta {
+  margin-top: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+button {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--muted);
+}
