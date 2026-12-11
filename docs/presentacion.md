@@ -108,3 +108,16 @@ Hacerla **antes** de la demo, en la URL pública. El producto preparado para est
 - **Nosotros decidimos, la IA ejecuta:** las reglas de dinero, el diseño del modo sin internet
   y el alcance los decidió el equipo (el capitán en caso de duda); la IA escribió código y
   documentación que revisamos y probamos.
+
+## Antes de salir a presentar
+
+- [ ] **Antes de las 2:15:** enviar nombre del equipo + link del repo
+      (https://github.com/josejaviergjj/hackathon-oficial) al WhatsApp de la organización.
+- [ ] Abrir https://hackathon-backend-ln8b.onrender.com/api/health 2–3 min antes
+      (Render se duerme y tarda en despertar).
+- [ ] Prueba del giro hecha (tabla de arriba) y stock de la demo repuesto.
+- [ ] Pestañas abiertas en el orden del guion; zoom del navegador al 125–150 %.
+- [ ] El QR de `st-arepas` se abre bien en un móvil.
+- [ ] Notificaciones del PC desactivadas ("No molestar").
+- [ ] **Plan B:** video de la demo (1–2 min) y capturas en `/docs`, por si falla el Wi-Fi.
+- [ ] Ensayo completo cronometrado al menos 2 veces.
