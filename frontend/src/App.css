@@ -382,3 +382,160 @@ button.grande {
   margin: 0.5rem 0;
   padding-left: 1.2rem;
 }
+
+/* ---------- Pantallas de gestión ---------- */
+.pantalla {
+  display: grid;
+  gap: 1rem;
+}
+.pantalla.angosta {
+  max-width: 520px;
+}
+.pantalla h2 {
+  margin: 0;
+}
+.pantalla h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+.encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.selector-fecha input {
+  width: auto;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.4rem 0.25rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  min-height: 2rem;
+}
+.chip button {
+  padding: 0 0.4rem;
+  border: none;
+  background: none;
+}
+.form-producto {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.tabla-scroll {
+  overflow-x: auto;
+}
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tabla th,
+.tabla td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.tabla th {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tabla .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.tabla input.corto {
+  width: 5.5rem;
+}
+.tabla input.aviso {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.acciones {
+  white-space: nowrap;
+}
+.acciones button + button {
+  margin-left: 0.4rem;
+}
+
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+.cifra {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.cifra strong {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+.dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.dos .cifra {
+  background: var(--bg);
+}
+
+.tasa {
+  text-align: center;
+}
+.tasa__valor {
+  font-size: 2.4rem;
+  font-weight: 700;
+}
+.etiqueta {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+.etiqueta--ok {
+  color: var(--ok);
+}
+.etiqueta--aviso {
+  color: var(--warn);
+}
+.fila label {
+  flex: 2;
+}
+.fila {
+  align-items: end;
+}
+
+.lista-stands {
+  display: grid;
+  gap: 0.6rem;
+}
+.stand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.dos .cifra strong {
+  font-size: 1.2rem;
+  white-space: nowrap;
+}

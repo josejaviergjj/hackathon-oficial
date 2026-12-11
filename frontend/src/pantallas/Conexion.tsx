@@ -32,8 +32,8 @@ export function IndicadorConexion() {
 }
 
 /** Ventas que el servidor rechazó al sincronizar: se muestran, no se pierden. */
-export function AvisoRechazadas() {
-  const { rechazadas } = useCola()
+export function AvisoRechazadas({ standId }: { standId: string }) {
+  const rechazadas = useCola().rechazadas.filter((r) => r.venta.standId === standId)
   if (rechazadas.length === 0) return null
   return (
     <div className="tarjeta rechazadas" role="alert">
@@ -48,7 +48,7 @@ export function AvisoRechazadas() {
           </li>
         ))}
       </ul>
-      <button onClick={descartarRechazadas}>Entendido</button>
+      <button onClick={() => descartarRechazadas(standId)}>Entendido</button>
     </div>
   )
 }

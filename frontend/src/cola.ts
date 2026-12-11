@@ -149,8 +149,8 @@ export async function sincronizar(): Promise<void> {
   }
 }
 
-export function descartarRechazadas() {
-  cambiar({ rechazadas: [] })
+export function descartarRechazadas(standId: string) {
+  cambiar({ rechazadas: estado.rechazadas.filter((r) => r.venta.standId !== standId) })
 }
 
 // ---------- Automático ----------

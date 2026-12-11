@@ -6,7 +6,11 @@ import { Caja } from './pantallas/Caja'
 import { AvisoRechazadas, IndicadorConexion } from './pantallas/Conexion'
 import { useCola } from './cola'
 import { useRed } from './red'
+import { Inventario } from './pantallas/Inventario'
 import { Login } from './pantallas/Login'
+import { ReporteDelStand, ReporteGeneralVista } from './pantallas/Reportes'
+import { Stands } from './pantallas/Stands'
+import { TasaVista } from './pantallas/TasaVista'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 
@@ -30,6 +34,8 @@ function App() {
   const [config, setConfig] = useState<Config | null>(() => leer(CLAVES.config, null))
   const [tasa, setTasa] = useState<Tasa | null>(() => leer(CLAVES.tasa, null))
   const [vista, setVista] = useState<Vista | null>(null)
+  /** Organizador: stand cuyo reporte está mirando. */
+  const [standVisto, setStandVisto] = useState<string | null>(null)
   const { enLinea } = useRed()
   const { cola } = useCola()
 
@@ -38,6 +44,7 @@ function App() {
     setToken(null)
     setSesion(null)
     setVista(null)
+    setStandVisto(null)
   }, [])
 
   // Al entrar (o al abrir con sesión guardada): refrescar config y tasa.
@@ -99,19 +106,44 @@ function App() {
 
       <nav className="menu">
         {menu.map((m) => (
-          <button key={m.id} className={m.id === actual ? 'activo' : ''} onClick={() => setVista(m.id)}>
+          <button
+            key={m.id}
+            className={m.id === actual && !standVisto ? 'activo' : ''}
+            onClick={() => {
+              setVista(m.id)
+              setStandVisto(null)
+            }}
+          >
             {m.texto}
           </button>
         ))}
       </nav>
 
       <main className="contenido">
-        <AvisoRechazadas />
+        {usuario.standId && <AvisoRechazadas standId={usuario.standId} />}
         {!config && <p className="muted">Cargando configuración…</p>}
-        {actual === 'caja' && usuario.standId ? (
-          <Caja standId={usuario.standId} tasa={tasa} config={config} />
+        {standVisto ? (
+          <>
+            <button onClick={() => setStandVisto(null)}>← Volver</button>
+            <ReporteDelStand standId={standVisto} config={config} />
+          </>
         ) : (
-          <p className="muted">Pantalla «{menu.find((m) => m.id === actual)?.texto}» en construcción.</p>
+          <>
+            {actual === 'caja' && usuario.standId && <Caja standId={usuario.standId} tasa={tasa} config={config} />}
+            {actual === 'inventario' && usuario.standId && <Inventario standId={usuario.standId} tasa={tasa} />}
+            {actual === 'reporte' && usuario.standId && <ReporteDelStand standId={usuario.standId} config={config} />}
+            {actual === 'tasa' && (
+              <TasaVista
+                tasa={tasa}
+                onCambio={(t) => {
+                  guardar(CLAVES.tasa, t)
+                  setTasa(t)
+                }}
+              />
+            )}
+            {actual === 'stands' && <Stands onVerReporte={setStandVisto} />}
+            {actual === 'general' && <ReporteGeneralVista config={config} onVerStand={setStandVisto} />}
+          </>
         )}
       </main>
     </div>
