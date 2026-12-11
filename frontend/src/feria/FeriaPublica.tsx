@@ -5,6 +5,7 @@ import type { Pedido } from '../catalogo/api'
 import { ErrorFeria, getFeria, getPedido, pedirEnFeria, type DatosFeria, type PedidoFeria, type ProductoFeria } from './api'
 import './feria.css'
 import { ReportarPago } from '../catalogo/ReportarPago'
+import { esPedidoPerdido, PedidoPerdido, type PagoBorrador } from '../catalogo/PedidoPerdido'
 
 const CLAVE_CARRITO = 'feria.carrito'
 const CLAVE_PEDIDOS = 'feria.misPedidos'
@@ -34,6 +35,33 @@ export default function FeriaPublica() {
   const [verCarrito, setVerCarrito] = useState(false)
   const [misPedidos, setMisPedidos] = useState<PedidoFeria[]>(() => leerLocal(CLAVE_PEDIDOS, []))
   const [pagando, setPagando] = useState<string | null>(null)
+  /** Lo que el comprador ya había escrito para el pago de un pedido que se perdió. */
+  const [borradores, setBorradores] = useState<Record<string, PagoBorrador>>({})
+  const [reenviando, setReenviando] = useState<string | null>(null)
+  const [errorReenvio, setErrorReenvio] = useState<{ id: string; texto: string } | null>(null)
+  const marcarPerdido = (id: string) => setMisPedidos((ps) => ps.map((x) => (x.id === id ? { ...x, perdido: true } : x)))
+
+  /** Vuelve a crear un pedido perdido (solo los productos de ese stand) y deja al comprador listo para pagar. */
+  async function reenviar(p: PedidoFeria) {
+    setReenviando(p.id)
+    setErrorReenvio(null)
+    try {
+      const r = await pedirEnFeria({
+        cliente: p.cliente,
+        items: p.lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad })),
+        nota: p.nota,
+      })
+      const nuevo = r.pedidos[0]
+      if (!nuevo) throw new Error('No se pudo enviar el pedido.')
+      setMisPedidos((ps) => ps.map((x) => (x.id === p.id ? { ...nuevo, stand: nuevo.stand ?? p.stand } : x)))
+      setBorradores(({ [p.id]: b, ...resto }) => (b ? { ...resto, [nuevo.id]: b } : resto))
+      setPagando(nuevo.id)
+    } catch (e) {
+      setErrorReenvio({ id: p.id, texto: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setReenviando(null)
+    }
+  }
 
   useEffect(() => {
     document.title = 'Feria de emprendedores'
@@ -47,12 +75,23 @@ export default function FeriaPublica() {
 
   // Sigue el estado de mis pedidos cada 8 s.
   useEffect(() => {
-    const abiertos = misPedidos.filter((p) => p.estado !== 'cobrado' && p.estado !== 'cancelado')
+    const abiertos = misPedidos.filter((p) => p.estado !== 'cobrado' && p.estado !== 'cancelado' && !p.perdido)
     if (!abiertos.length) return
-    const t = setInterval(async () => {
-      const nuevos = await Promise.all(abiertos.map((p) => getPedido(p.id).catch(() => null)))
-      setMisPedidos((ps) => ps.map((p) => ({ ...p, ...(nuevos.find((n) => n?.id === p.id) ?? {}) })))
-    }, 8000)
+    const revisar = async () => {
+      const perdidos: string[] = []
+      const nuevos = await Promise.all(
+        abiertos.map((p) =>
+          getPedido(p.id).catch((e) => {
+            if (esPedidoPerdido(e)) perdidos.push(p.id) // el servidor se reinició y ya no lo tiene
+            return null
+          }),
+        ),
+      )
+      setMisPedidos((ps) =>
+        ps.map((p) => ({ ...p, ...(nuevos.find((n) => n?.id === p.id) ?? {}), ...(perdidos.includes(p.id) ? { perdido: true } : {}) })),
+      )
+    }
+    const t = setInterval(revisar, 8000)
     return () => clearInterval(t)
   }, [misPedidos])
 
@@ -142,16 +181,32 @@ export default function FeriaPublica() {
                   <strong className="fe-pedido__numero">{p.numero}</strong>
                   <div>
                     <b>{p.stand}</b>
-                    <span>{p.pagoReportado ? 'Pago reportado' : ESTADO[p.estado]}</span>
+                    <span>{p.perdido ? 'No está en el sistema' : p.pagoReportado ? 'Pago reportado' : ESTADO[p.estado]}</span>
                   </div>
                   <span className="fe-pedido__total">{usd(p.totalUsd)}</span>
                 </div>
-                {(p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'listo' || p.pagoReportado) &&
+                {p.perdido ? (
+                  <PedidoPerdido
+                    enviando={reenviando === p.id}
+                    error={errorReenvio?.id === p.id ? errorReenvio.texto : null}
+                    onReenviar={() => reenviar(p)}
+                    onDescartar={() => setMisPedidos((ps) => ps.filter((x) => x.id !== p.id))}
+                  />
+                ) : (p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'listo' || p.pagoReportado) &&
                   (pagando === p.id || p.pagoReportado ? (
                     <ReportarPago
+                      key={p.id}
                       pedido={p}
                       standId={p.standId}
                       onActualizado={(n) => setMisPedidos((ps) => ps.map((x) => (x.id === n.id ? { ...x, ...n } : x)))}
+                      borrador={borradores[p.id]}
+                      onBorrador={(b) =>
+                        setBorradores(({ [p.id]: _viejo, ...resto }) => (b.referencia.trim() ? { ...resto, [p.id]: b } : resto))
+                      }
+                      onPerdido={(b) => {
+                        setBorradores((bs) => ({ ...bs, [p.id]: b }))
+                        marcarPerdido(p.id)
+                      }}
                     />
                   ) : (
                     <button className="fe-enlace fe-pedido__pagar" onClick={() => setPagando(p.id)}>

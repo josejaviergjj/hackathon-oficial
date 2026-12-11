@@ -45,7 +45,8 @@ export interface DatosFeria {
   productos: ProductoFeria[]
 }
 
-export type PedidoFeria = Pedido & { stand: string }
+/** `perdido`: el servidor ya no lo tiene (se reinició); se ofrece reenviarlo (#36). */
+export type PedidoFeria = Pedido & { stand: string; perdido?: boolean }
 
 export interface ResultadoPedidoFeria {
   grupo: string

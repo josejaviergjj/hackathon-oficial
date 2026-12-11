@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ErrorCatalogo, getCatalogo, reportarPago, type DatoDePago, type Pedido } from './api'
 import { bs, usd } from './formato'
+import { esPedidoPerdido, type PagoBorrador } from './PedidoPerdido'
 import './reportarPago.css'
 
 const ESTADO = {
@@ -63,19 +64,30 @@ export function ReportarPago({
   standId,
   datos: datosIniciales,
   onActualizado,
+  borrador,
+  onPerdido,
+  onBorrador,
 }: {
   pedido: Pedido
   standId: string
   /** Si ya se tienen (catálogo del QR); si no, se piden al catálogo del stand. */
   datos?: DatoDePago[]
   onActualizado: (p: Pedido) => void
+  /** Lo que ya había escrito antes de que el pedido se perdiera: se precarga. */
+  borrador?: PagoBorrador | null
+  /** El servidor ya no tiene el pedido (404): el padre ofrece enviarlo de nuevo. */
+  onPerdido?: (b: PagoBorrador) => void
+  /** Avisa lo que va escribiendo, para no perderlo si el pedido desaparece mientras tanto. */
+  onBorrador?: (b: PagoBorrador) => void
 }) {
   const [datos, setDatos] = useState<DatoDePago[] | null>(datosIniciales ?? null)
-  const [metodo, setMetodo] = useState('')
-  const [referencia, setReferencia] = useState('')
-  const [monto, setMonto] = useState('')
-  const [banco, setBanco] = useState('')
-  const [captura, setCaptura] = useState<string | null>(null)
+  const [metodo, setMetodo] = useState(borrador?.metodo ?? '')
+  const [referencia, setReferencia] = useState(borrador?.referencia ?? '')
+  const [monto, setMonto] = useState(borrador?.monto ?? '')
+  const [banco, setBanco] = useState(borrador?.banco ?? '')
+  const [captura, setCaptura] = useState<string | null>(borrador?.captura ?? null)
+  /** Con borrador, el monto que había escrito manda la primera vez. */
+  const [respetarMonto, setRespetarMonto] = useState(!!borrador?.monto)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [repetir, setRepetir] = useState(false)
@@ -91,8 +103,16 @@ export function ReportarPago({
   const enBs = elegido?.moneda !== 'USD'
   const montoExacto = enBs ? pedido.totalBs : pedido.totalUsd
   useEffect(() => {
+    if (respetarMonto) return setRespetarMonto(false)
     setMonto(montoExacto.toFixed(2).replace('.', ','))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [montoExacto])
+
+  const metodoElegido = elegido?.metodo ?? ''
+  useEffect(() => {
+    onBorrador?.({ metodo: metodoElegido, referencia, monto, banco, captura })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metodoElegido, referencia, monto, banco, captura])
 
   const r = pedido.pagoReportado
   if (r && !(r.estado === 'rechazado' && repetir)) {
@@ -130,6 +150,10 @@ export function ReportarPago({
       setRepetir(false)
       onActualizado(nuevo)
     } catch (err) {
+      if (esPedidoPerdido(err) && onPerdido) {
+        onPerdido({ metodo: elegido.metodo, referencia, monto, banco, captura })
+        return
+      }
       setError(
         err instanceof ErrorCatalogo && err.codigo === 'PAGO_MOVIL_REPETIDO'
           ? 'Esa referencia ya fue usada. Revisa tu comprobante.'

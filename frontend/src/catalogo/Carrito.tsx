@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { crearPedido, getPedidoPublico, type DatoDePago, type EstadoPedido, type Moneda, type Pedido, type ProductoPublico } from './api'
 import { ReportarPago } from './ReportarPago'
+import { esPedidoPerdido, PedidoPerdido, type PagoBorrador } from './PedidoPerdido'
 import { bs, usd } from './formato'
 
 export type Cantidades = Record<string, number>
@@ -17,6 +18,19 @@ const TEXTO_ESTADO: Record<EstadoPedido, string> = {
 }
 
 const claveGuardado = (standId: string) => `catalogo.pedido.${standId}`
+
+/** Se guarda el pedido completo (productos y cliente) para poder reenviarlo si el servidor lo pierde. */
+function leerGuardado(standId: string): { id: string; pedido: Pedido | null } | null {
+  const crudo = localStorage.getItem(claveGuardado(standId))
+  if (!crudo) return null
+  try {
+    const p = JSON.parse(crudo) as Pedido
+    return p?.id ? { id: p.id, pedido: p } : null
+  } catch {
+    return { id: crudo, pedido: null } // formato viejo: solo el id
+  }
+}
+const guardarPedido = (standId: string, p: Pedido) => localStorage.setItem(claveGuardado(standId), JSON.stringify(p))
 const REFRESCO_MS = 5000
 
 export function Carrito(props: {
@@ -39,24 +53,65 @@ export function Carrito(props: {
   const [nota, setNota] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [pedido, setPedido] = useState<Pedido | null>(null)
+  const [pedido, setPedidoEstado] = useState<Pedido | null>(() => leerGuardado(standId)?.pedido ?? null)
+  /** El servidor ya no tiene el pedido (se reinició): se ofrece reenviarlo. */
+  const [perdido, setPerdido] = useState(false)
+  const [borrador, setBorrador] = useState<PagoBorrador | null>(null)
+  const [reenviando, setReenviando] = useState(false)
+  const [errorReenvio, setErrorReenvio] = useState<string | null>(null)
+  const setPedido = (p: Pedido) => {
+    guardarPedido(standId, p)
+    setPedidoEstado(p)
+  }
+  const siSePerdio = (e: unknown) => {
+    if (esPedidoPerdido(e)) setPerdido(true)
+  }
 
   // Si el comprador recarga la página, sigue viendo su pedido.
   useEffect(() => {
-    const id = localStorage.getItem(claveGuardado(standId))
-    if (id) getPedidoPublico(id).then(setPedido).catch(() => localStorage.removeItem(claveGuardado(standId)))
+    const g = leerGuardado(standId)
+    if (!g) return
+    getPedidoPublico(g.id)
+      .then(setPedido)
+      .catch((e) => {
+        if (!esPedidoPerdido(e)) return // sin conexión: se sigue viendo el guardado
+        if (g.pedido) setPerdido(true)
+        else localStorage.removeItem(claveGuardado(standId)) // formato viejo: no hay con qué reenviarlo
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [standId])
 
   // Refresca el estado mientras el pedido siga abierto.
   const pedidoId = pedido?.id
   const cerrado = pedido?.estado === 'cobrado' || pedido?.estado === 'cancelado'
   useEffect(() => {
-    if (!pedidoId || cerrado) return
+    if (!pedidoId || cerrado || perdido) return
     const t = setInterval(() => {
-      getPedidoPublico(pedidoId).then(setPedido).catch(() => {})
+      getPedidoPublico(pedidoId).then(setPedido).catch(siSePerdio)
     }, REFRESCO_MS)
     return () => clearInterval(t)
-  }, [pedidoId, cerrado])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoId, cerrado, perdido])
+
+  /** Vuelve a crear el pedido perdido con los mismos productos, nombre, teléfono y nota. */
+  async function reenviar() {
+    if (!pedido) return
+    setReenviando(true)
+    setErrorReenvio(null)
+    try {
+      const nuevo = await crearPedido(standId, {
+        cliente: pedido.cliente,
+        items: pedido.lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad })),
+        nota: pedido.nota,
+      })
+      setPedido(nuevo)
+      setPerdido(false)
+    } catch (e) {
+      setErrorReenvio(e instanceof Error ? e.message : 'No se pudo enviar el pedido.')
+    } finally {
+      setReenviando(false)
+    }
+  }
 
   const lineas = productos
     .filter((p) => cantidades[p.id] > 0)
@@ -89,7 +144,6 @@ export function Carrito(props: {
         items: lineas.map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad })),
         nota: nota.trim() || null,
       })
-      localStorage.setItem(claveGuardado(standId), nuevo.id)
       setPedido(nuevo)
       setCantidades({})
       setAbierto(false)
@@ -116,7 +170,9 @@ export function Carrito(props: {
 
   function nuevoPedido() {
     localStorage.removeItem(claveGuardado(standId))
-    setPedido(null)
+    setPedidoEstado(null)
+    setPerdido(false)
+    setBorrador(null)
   }
 
   return (
@@ -124,10 +180,28 @@ export function Carrito(props: {
       {pedido && (
         <div className={`cw-pedido cw-pedido--${pedido.estado}`} role="status">
           <span className="cw-pedido__numero">Pedido {pedido.numero}</span>
-          <span>{TEXTO_ESTADO[pedido.estado]}</span>
-          <span className="cw-pedido__total">{precio(pedido.totalUsd)}</span>
-          <ReportarPago pedido={pedido} standId={standId} datos={datosDePago} onActualizado={setPedido} />
-          {cerrado && (
+          {perdido ? (
+            <PedidoPerdido enviando={reenviando} error={errorReenvio} onReenviar={reenviar} onDescartar={nuevoPedido} />
+          ) : (
+            <>
+              <span>{TEXTO_ESTADO[pedido.estado]}</span>
+              <span className="cw-pedido__total">{precio(pedido.totalUsd)}</span>
+              <ReportarPago
+                key={pedido.id}
+                pedido={pedido}
+                standId={standId}
+                datos={datosDePago}
+                onActualizado={setPedido}
+                borrador={borrador}
+                onBorrador={(b) => setBorrador(b.referencia.trim() ? b : null)}
+                onPerdido={(b) => {
+                  setBorrador(b)
+                  setPerdido(true)
+                }}
+              />
+            </>
+          )}
+          {cerrado && !perdido && (
             <button type="button" className="cw-boton cw-boton--suave" onClick={nuevoPedido}>
               Hacer otro pedido
             </button>

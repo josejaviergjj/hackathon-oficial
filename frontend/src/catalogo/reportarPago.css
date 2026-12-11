@@ -173,3 +173,48 @@
 .rp-boton:disabled {
   opacity: 0.6;
 }
+
+/* Pedido que el servidor perdió (#36) */
+.pedido-perdido {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #7c2d12;
+  text-align: left;
+}
+.pedido-perdido__error {
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+.pedido-perdido__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+.pedido-perdido__boton {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 10px;
+  background: #c2410c;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pedido-perdido__boton:disabled {
+  opacity: 0.6;
+}
+.pedido-perdido__suave {
+  padding: 0.55rem 0.8rem;
+  border: 0;
+  background: transparent;
+  color: #7c2d12;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
