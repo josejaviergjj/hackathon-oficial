@@ -4,3 +4,4 @@ Una línea por avance, al final del archivo. Formato:
 `- [HH:MM] [front|back|integ] qué quedó listo / qué falta / qué necesito de otro`
 
 - [00:00] [integ] Repo creado con el kit de coordinación.
+- [20:28] [integ] Roles asignados: Diego frontend, José Javier backend + capitán, Charlin integrador.

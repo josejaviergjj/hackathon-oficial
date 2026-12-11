@@ -18,9 +18,11 @@ Por definir.
 ## Roles y dueños de carpetas
 | Rol | Persona | Carpetas que le pertenecen |
 |---|---|---|
-| Frontend | Persona A | `/frontend` |
-| Backend | Persona B | `/backend` |
-| Integrador / demo | Persona C | `CONTRATO.md`, `/shared`, deploy, `/docs`, presentación |
+| Frontend | Diego (`diegobautista2c-collab`) | `/frontend` |
+| Backend + capitán | José Javier (`josejaviergjj`) | `/backend` |
+| Integrador / demo | Charlin (`charlincharlin`) | `CONTRATO.md`, `/shared`, deploy, `/docs`, presentación |
+
+El capitán (José Javier) decide cuando haya dudas de alcance o prioridades.
 
 Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
 
