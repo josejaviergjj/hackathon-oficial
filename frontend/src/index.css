@@ -26,6 +26,9 @@
   --radio-sm: 10px;
   --sombra: 0 1px 2px rgb(23 21 31 / 6%), 0 6px 20px rgb(23 21 31 / 5%);
   --sombra-alta: 0 10px 40px rgb(23 21 31 / 18%);
+  --dato: #c2410c; /* barras de los gráficos (validado sobre blanco) */
+  --acento-2: #f59e0b;
+  --brillo: rgb(194 65 12 / 16%);
 
   color-scheme: light dark;
   font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
@@ -57,6 +60,8 @@
     --lateral-2: #1a1822;
     --sombra: 0 1px 2px rgb(0 0 0 / 30%);
     --sombra-alta: 0 10px 40px rgb(0 0 0 / 55%);
+    --dato: #ea580c; /* validado sobre la superficie oscura */
+    --brillo: rgb(251 138 76 / 14%);
   }
 }
 

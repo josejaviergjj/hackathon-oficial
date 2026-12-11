@@ -3,7 +3,9 @@ import { getReporteGeneral, getReporteStand, mensajeDeError } from '../api'
 import { bs, diaVenezuela, usd } from '../formato'
 import { useRed } from '../red'
 import type { Alerta, Config, MontoPorMetodo, PorMoneda, ReporteGeneral, ReporteStand, StockBajo } from '../tipos'
-import { enMoneda } from '../monedas'
+import { enMoneda, porUsd } from '../monedas'
+import { Barras } from './Barras'
+import { Cifra } from '../cifra'
 
 
 function useReporte<T>(cargar: (fecha: string) => Promise<T>, deps: unknown[]) {
@@ -27,34 +29,26 @@ function useReporte<T>(cargar: (fecha: string) => Promise<T>, deps: unknown[]) {
   return { fecha, setFecha, datos, error, enLinea }
 }
 
-function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; detalle?: string }) {
-  return (
-    <div className="cifra">
-      <span className="muted pequeno">{titulo}</span>
-      <strong>{valor}</strong>
-      {detalle && <span className="muted pequeno">{detalle}</span>}
-    </div>
-  )
-}
 
-function PorMetodo({ filas, config }: { filas: MontoPorMetodo[]; config: Config | null }) {
+function PorMetodo({ filas, config, tasa }: { filas: MontoPorMetodo[]; config: Config | null; tasa: number }) {
   const nombre = (id: string) => config?.metodosPago.find((m) => m.id === id)?.nombre ?? id
   return (
-    <section className="tarjeta">
-      <h3>Por método de pago</h3>
-      {filas.length === 0 ? <p className="muted">Sin pagos.</p> : (
-        <table className="tabla">
-          <tbody>
-            {filas.map((f) => (
-              <tr key={f.metodo + f.moneda}>
-                <td>{nombre(f.metodo)}</td>
-                <td className="num">{enMoneda(f.monto, f.moneda)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+    <Barras
+      titulo="Por método de pago"
+      subtitulo="Comparados en su valor en $; cada barra dice el monto en su moneda."
+      vacio="Sin pagos este día."
+      columnas={['Método', 'Monto', '≈ en $']}
+      filas={filas.map((f) => {
+        const enUsd = f.monto / (porUsd(f.moneda, tasa) || 1)
+        return {
+          id: f.metodo + f.moneda,
+          nombre: nombre(f.metodo),
+          valor: enUsd,
+          etiqueta: enMoneda(f.monto, f.moneda),
+          detalle: f.moneda === 'USD' ? undefined : `≈ ${usd(enUsd)}`,
+        }
+      })}
+    />
   )
 }
 
@@ -142,10 +136,13 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
           <div className="cifras">
             <Cifra
               titulo="Ventas"
+              icono="ventas"
+              tono="ok"
               valor={String(r.cantidadVentas)}
               detalle={[r.ventasSinConexion ? `${r.ventasSinConexion} sin internet` : '', anuladasTexto(r.ventasAnuladas) ?? ''].filter(Boolean).join(' · ') || undefined}
             />
-            <Cifra titulo="Total" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} />
+            <Cifra titulo="Total" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} icono="general" destacada />
+            <Cifra titulo="Ticket promedio" valor={usd(r.cantidadVentas ? r.totalUsd / r.cantidadVentas : 0)} detalle="por venta" icono="caja" tono="violeta" />
           </div>
           <Alertas alertas={r.alertas} />
           <ListaStockBajo items={r.stockBajo} />
@@ -167,27 +164,23 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
             </section>
           )}
           <div className="rejilla">
-            <PorMetodo filas={r.porMetodo} config={config} />
+            <PorMetodo filas={r.porMetodo} config={config} tasa={r.totalUsd ? r.totalBs / r.totalUsd : 1} />
             <Caja titulo="Efectivo en caja" montos={r.efectivoEnCaja} />
             <Caja titulo="Vuelto entregado" montos={r.vueltoEntregado} />
           </div>
-          <section className="tarjeta">
-            <h3>Productos vendidos</h3>
-            {r.productos.length === 0 ? <p className="muted">Aún no hay ventas este día.</p> : (
-              <table className="tabla">
-                <thead><tr><th>Producto</th><th className="num">Cant.</th><th className="num">Total</th></tr></thead>
-                <tbody>
-                  {[...r.productos].sort((a, b) => b.totalUsd - a.totalUsd).map((p) => (
-                    <tr key={p.productoId}>
-                      <td>{p.nombre}</td>
-                      <td className="num">{p.cantidad}</td>
-                      <td className="num">{usd(p.totalUsd)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+          <Barras
+            titulo="Productos vendidos"
+            subtitulo="Lo que más dinero dejó hoy, en $."
+            vacio="Aún no hay ventas este día."
+            columnas={['Producto', 'Total', 'Cant.']}
+            filas={r.productos.map((p) => ({
+              id: p.productoId,
+              nombre: p.nombre,
+              valor: p.totalUsd,
+              etiqueta: usd(p.totalUsd),
+              detalle: `${p.cantidad} vendidos`,
+            }))}
+          />
         </>
       )}
     </div>
@@ -207,30 +200,29 @@ export function ReporteGeneralVista({ config, onVerStand }: { config: Config | n
       {r && (
         <>
           <div className="cifras">
-            <Cifra titulo="Ventas" valor={String(r.cantidadVentas)} detalle={anuladasTexto(r.ventasAnuladas)} />
-            <Cifra titulo="Total" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} />
-            <Cifra titulo="Tasa" valor={bs(r.tasa)} detalle="por 1 $" />
+            <Cifra titulo="Vendido en la feria" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} icono="general" destacada />
+            <Cifra titulo="Ventas" valor={String(r.cantidadVentas)} detalle={anuladasTexto(r.ventasAnuladas) ?? `en ${r.stands.filter((s) => s.cantidadVentas > 0).length} stands`} icono="ventas" tono="ok" />
+            <Cifra titulo="Ticket promedio" valor={usd(r.cantidadVentas ? r.totalUsd / r.cantidadVentas : 0)} detalle="por venta" icono="caja" tono="violeta" />
+            <Cifra titulo="Tasa" valor={bs(r.tasa)} detalle="por 1 $" icono="tasa" tono="info" />
           </div>
           <Alertas alertas={r.alertas} />
           <ListaStockBajo items={r.stockBajo} conStand={(id) => r.stands.find((s) => s.standId === id)?.nombre ?? id} />
-          <section className="tarjeta">
-            <h3>Por stand</h3>
-            <table className="tabla">
-              <thead><tr><th>Stand</th><th className="num">Ventas</th><th className="num">Total</th><th></th></tr></thead>
-              <tbody>
-                {[...r.stands].sort((a, b) => b.totalUsd - a.totalUsd).map((s) => (
-                  <tr key={s.standId}>
-                    <td>{s.nombre}</td>
-                    <td className="num">{s.cantidadVentas}</td>
-                    <td className="num">{usd(s.totalUsd)}</td>
-                    <td className="num"><button onClick={() => onVerStand(s.standId)}>Ver</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <Barras
+            titulo="Ventas por stand"
+            subtitulo="Total del día en $. Toca un stand para ver su reporte."
+            vacio="Aún no hay stands."
+            columnas={['Stand', 'Total', 'Ventas']}
+            filas={r.stands.map((s) => ({
+              id: s.standId,
+              nombre: s.nombre,
+              valor: s.totalUsd,
+              etiqueta: usd(s.totalUsd),
+              detalle: `${s.cantidadVentas} ${s.cantidadVentas === 1 ? 'venta' : 'ventas'}`,
+              onClick: () => onVerStand(s.standId),
+            }))}
+          />
           <div className="rejilla">
-            <PorMetodo filas={r.porMetodo} config={config} />
+            <PorMetodo filas={r.porMetodo} config={config} tasa={r.tasa} />
             <Caja titulo="Efectivo en caja (todos)" montos={r.efectivoEnCaja} />
           </div>
         </>
