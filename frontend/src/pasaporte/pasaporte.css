@@ -1,0 +1,285 @@
+/* Pasaporte de la feria: tarjeta de sellos y páginas del visitante. */
+.pp-tarjeta {
+  position: relative;
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  color: var(--pp-texto);
+  background: linear-gradient(135deg, var(--pp-fondo), var(--pp-fondo2));
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  overflow: hidden;
+}
+
+.pp-tarjeta--minimal {
+  background: var(--pp-fondo);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.pp-tarjeta--kraft::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.03) 0 2px, transparent 2px 6px);
+  pointer-events: none;
+}
+
+.pp-tarjeta__cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+}
+
+.pp-tarjeta__cabecera span {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.pp-casillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pp-casilla {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--pp-figura);
+  height: var(--pp-figura);
+  border-radius: var(--pp-radio);
+  font-size: calc(var(--pp-figura) * 0.45);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pp-casilla--puesta {
+  background: var(--pp-sello);
+  color: #fff;
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.35);
+  animation: pp-sello 0.35s ease-out;
+}
+
+@keyframes pp-sello {
+  from {
+    scale: 1.6;
+    opacity: 0;
+  }
+}
+
+.pp-casilla--vacia {
+  color: var(--pp-texto);
+  opacity: 0.7;
+}
+
+.pp-casilla--circulo,
+.pp-casilla--numero {
+  border: 2px solid currentColor;
+}
+
+.pp-casilla--punteado {
+  border: 2px dashed currentColor;
+}
+
+.pp-casilla--tenue {
+  background: rgb(255 255 255 / 0.18);
+  opacity: 1;
+}
+
+.pp-casilla__premio {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.35rem;
+  font-size: 1.1rem;
+}
+
+.pp-tarjeta__mensaje {
+  margin: 1rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+/* Páginas del visitante */
+.pp-pagina {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.pp-pagina h1 {
+  margin: 0;
+  font-size: 1.8rem;
+  line-height: 1.15;
+}
+
+.pp-pagina h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.pp-suave {
+  color: var(--muted);
+  margin: 0;
+}
+
+.pp-caja {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.pp-niveles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pp-niveles li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.pp-niveles__punto {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+}
+
+.pp-stands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pp-stand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.pp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pp-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.pp-form input {
+  padding: 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.pp-boton {
+  padding: 0.8rem 1rem;
+  border: none;
+  border-radius: 0.6rem;
+  background: var(--text);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pp-boton:disabled {
+  opacity: 0.5;
+}
+
+.pp-error {
+  color: var(--bad);
+  margin: 0;
+}
+
+.pp-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.pp-qr__codigo {
+  padding: 0.75rem;
+  background: #fff;
+  border-radius: 0.75rem;
+}
+
+.pp-qr strong {
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
+}
+
+.pp-barra {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.pp-barra span {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.pp-barra span.pp-barra--hecho {
+  background: var(--ok);
+}
+
+.pp-barra span.pp-barra--actual {
+  background: linear-gradient(90deg, var(--ok) var(--avance), var(--border) var(--avance));
+}
+
+.pp-premios {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pp-premio {
+  padding: 0.8rem 1rem;
+  border: 2px dashed var(--ok);
+  border-radius: 0.8rem;
+}
+
+.pp-premio__codigo {
+  display: block;
+  margin-top: 0.3rem;
+  font-family: ui-monospace, monospace;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.pp-premio--usado {
+  border-color: var(--border);
+  opacity: 0.5;
+  filter: grayscale(1);
+}
