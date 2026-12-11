@@ -59,6 +59,30 @@ function Copiar({ texto }: { texto: string }) {
   )
 }
 
+/** Opción "pagar en el stand" (efectivo, punto u otro en persona): no se reporta nada, se paga en la caja. */
+const EN_CAJA = 'en_caja'
+
+function PagarEnCaja({ pedido }: { pedido: Pedido }) {
+  const listo = pedido.estado === 'listo'
+  return (
+    <div className="rp-caja">
+      <div className="rp-caja__numero">
+        <span>Tu número</span>
+        <strong>{pedido.numero}</strong>
+      </div>
+      <ol>
+        <li>{listo ? <b>Tu pedido ya está listo: pasa por el stand.</b> : 'Pasa por el stand cuando quieras; aquí te avisamos cuando esté listo.'}</li>
+        <li>Di tu número <b>{pedido.numero}</b> y tu nombre en la caja.</li>
+        <li>
+          Paga <b>{usd(pedido.totalUsd)}</b> o <b>{bs(pedido.totalBs)}</b> en efectivo ($ o Bs), punto de venta u otro método del
+          stand. Si pagas con billete, la caja te da el vuelto.
+        </li>
+      </ol>
+      <p className="rp-suave">No tienes que reportar nada: el stand lo cobra en su caja y tu pedido pasa a «Pagado».</p>
+    </div>
+  )
+}
+
 export function ReportarPago({
   pedido,
   standId,
@@ -132,7 +156,15 @@ export function ReportarPago({
   }
   if (pedido.estado === 'cobrado' || pedido.estado === 'cancelado') return null
   if (!datos) return <p className="rp-suave">Cargando datos de pago…</p>
-  if (!datos.length || !elegido) return <p className="rp-suave">Este stand cobra en persona: paga al retirar tu pedido.</p>
+  if (!datos.length || !elegido)
+    return (
+      <div className="rp">
+        <div className="rp-cabeza"><strong>Paga en el stand</strong></div>
+        <PagarEnCaja pedido={pedido} />
+      </div>
+    )
+  const enCaja = metodo === EN_CAJA
+  const opciones = [...datos.map((d) => ({ metodo: d.metodo, nombre: d.nombre })), { metodo: EN_CAJA, nombre: 'Efectivo / en el stand' }]
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
@@ -178,24 +210,29 @@ export function ReportarPago({
   return (
     <div className="rp">
       <div className="rp-cabeza">
-        <strong>Paga desde tu teléfono</strong>
-        {datos.length > 1 && (
-          <div className="rp-metodos" role="tablist">
-            {datos.map((d) => (
+        <strong>¿Cómo vas a pagar?</strong>
+        <div className="rp-metodos" role="tablist">
+          {opciones.map((d) => {
+            const activo = enCaja ? d.metodo === EN_CAJA : elegido.metodo === d.metodo
+            return (
               <button
                 key={d.metodo}
                 type="button"
                 role="tab"
-                aria-selected={elegido.metodo === d.metodo}
-                className={elegido.metodo === d.metodo ? 'rp-metodo rp-metodo--activo' : 'rp-metodo'}
+                aria-selected={activo}
+                className={activo ? 'rp-metodo rp-metodo--activo' : 'rp-metodo'}
                 onClick={() => setMetodo(d.metodo)}
               >
                 {d.nombre}
               </button>
-            ))}
-          </div>
-        )}
+            )
+          })}
+        </div>
       </div>
+      {enCaja ? (
+        <PagarEnCaja pedido={pedido} />
+      ) : (
+      <>
       <div className="rp-monto">
         <span>Monto exacto</span>
         <strong>{enBs ? bs(pedido.totalBs) : usd(pedido.totalUsd)}</strong>
@@ -252,6 +289,8 @@ export function ReportarPago({
           {enviando ? 'Enviando…' : 'Reportar pago'}
         </button>
       </form>
+      </>
+      )}
     </div>
   )
 }

@@ -421,7 +421,7 @@ export default function FeriaPublica() {
                     />
                   ) : (
                     <button className="fe-boton fe-pedido__pagar" onClick={() => setPagando(p.id)}>
-                      Pagar desde el teléfono
+                      Cómo pagar (teléfono o efectivo)
                     </button>
                   ))}
               </article>
