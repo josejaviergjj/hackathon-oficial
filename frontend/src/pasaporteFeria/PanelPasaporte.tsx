@@ -16,7 +16,10 @@ import {
   type Recompensa,
   type Resumen,
 } from './api'
+import { CrearPasaporte } from './CrearPasaporte'
+import { DarSellos } from './DarSellos'
 import { Tarjeta } from './Tarjeta'
+import { ValidarPremio } from './ValidarPremio'
 import './pasaporte.css'
 import '../catalogo/editor.css'
 import '../catalogo/catalogo.css'
@@ -46,6 +49,7 @@ export default function PanelPasaporte() {
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [verQR, setVerQR] = useState(false)
+  const [elegido, setElegido] = useState('')
 
   const cargar = () =>
     Promise.all([getPrograma(), getMiembros()]).then(([r, ms]) => {
@@ -139,6 +143,14 @@ export default function PanelPasaporte() {
           ))}
         </div>
       )}
+
+      <div className="mc__formulario">
+        <h3 style={{ margin: 0 }}>Pasaportes y premios</h3>
+        <CrearPasaporte alCrear={(p) => { setElegido(p.codigo); cargar().catch(() => {}) }} />
+        <DarSellos key={elegido} codigoInicial={elegido} alCambiar={() => cargar().catch(() => {})} />
+        <ValidarPremio alCambiar={() => cargar().catch(() => {})} />
+        <h3 style={{ margin: '0.5rem 0 0' }}>Diseño y reglas</h3>
+      </div>
 
       <div className="mc__cuerpo">
         <div className="mc__formulario">
@@ -261,12 +273,21 @@ export default function PanelPasaporte() {
             {miembros.length === 0 && <p className="mc__ayuda">Todavía nadie se ha inscrito.</p>}
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               {miembros.map((m) => (
-                <li key={m.codigo} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                  <span><strong>{m.cliente.nombre}</strong> <span className="mc__ayuda">{m.codigo}</span></span>
-                  <span className="mc__ayuda">
-                    {m.terminado ? 'Completo' : `${m.nivel.nombre} ${m.sellos}/${m.nivel.sellos}`}
-                    {m.premios.some((x) => !x.canjeadoEn) && ' · con premio'}
+                <li key={m.codigo} style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem',
+                  paddingBottom: '0.4rem', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <span><strong>{m.cliente.nombre}</strong> <span className="mc__ayuda">{m.codigo}</span></span>
+                    <span className="mc__ayuda">
+                      {m.terminado ? 'Completo' : `${m.nivel.nombre} ${m.sellos}/${m.nivel.sellos}`}
+                    </span>
                   </span>
+                  {m.premios.filter((x) => !x.canjeadoEn).map((x) => (
+                    <span key={x.codigo} className="mc__ayuda">Premio <strong>{x.codigo}</strong> · {x.titulo}</span>
+                  ))}
+                  <button type="button" className="qr__boton" style={{ alignSelf: 'flex-start', padding: '0.2rem 0.6rem' }}
+                    onClick={() => { setElegido(m.codigo); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                    Dar sellos
+                  </button>
                 </li>
               ))}
             </ul>

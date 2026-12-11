@@ -13,12 +13,9 @@ export function DarSellos({ codigoInicial, alCambiar }: { codigoInicial: string;
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
+  // El panel cambia la `key` al elegir otro miembro: aquí solo se carga su pasaporte.
   useEffect(() => {
-    if (codigoInicial) {
-      setCodigo(codigoInicial)
-      setNuevos([])
-      buscarPasaporte(codigoInicial).then(setPasaporte).catch(() => setPasaporte(null))
-    }
+    if (codigoInicial) buscarPasaporte(codigoInicial).then(setPasaporte).catch(() => setPasaporte(null))
   }, [codigoInicial])
 
   async function buscar() {
