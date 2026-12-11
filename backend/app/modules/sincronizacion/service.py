@@ -61,8 +61,8 @@ def sincronizar(usuario: Usuario, lote: list[dict], dispositivo_id: str | None =
             resultados.append({"id": datos["id"], "estado": "rechazada", "codigo": error.codigo, "error": error.mensaje})
             _anotar_rechazada(usuario, datos, error)
 
-    if validas:
-        _anotar_sincronizacion(usuario, dispositivo_id, validas, resultados)
+    if lote:
+        _anotar_sincronizacion(usuario, dispositivo_id, lote, validas, resultados)
 
     with almacen.leer() as db:
         if usuario["rol"] != "organizador":
@@ -86,7 +86,8 @@ def _anotar_rechazada(usuario: Usuario, datos: dict, error: ErrorDeNegocio) -> N
 MAX_SINCRONIZACIONES = 100  # el panel solo muestra las últimas
 
 
-def _anotar_sincronizacion(usuario: Usuario, dispositivo_id: str | None, lote: list[dict], resultados: list[dict]) -> None:
+def _anotar_sincronizacion(usuario: Usuario, dispositivo_id: str | None, lote: list, validas: list[dict],
+                           resultados: list[dict]) -> None:
     """
     Deja constancia de cada subida para el panel del organizador: qué caja
     volvió, cuántas ventas traía y qué pasó con ellas. También pone esa caja al
@@ -101,11 +102,16 @@ def _anotar_sincronizacion(usuario: Usuario, dispositivo_id: str | None, lote: l
         dispositivo = db["dispositivos"].get(dispositivo_id or "")
         if dispositivo:
             dispositivo.update({"pendientes": 0, "ultimaSincronizacion": ahora, "ultimoLatido": ahora})
-        fechas = sorted(v.get("hechaEn") or ahora for v in lote)
+        fechas = sorted(str(v.get("hechaEn") or ahora) for v in validas) or [ahora]
+        stand_id = (validas[0]["standId"] if validas else
+                    next((v["standId"] for v in lote if isinstance(v, dict) and isinstance(v.get("standId"), str)),
+                         usuario.get("standId")))
+        if not stand_id:
+            return
         db["sincronizaciones"][f"{ahora}-{dispositivo_id or usuario['id']}"] = {
             "en": ahora, "dispositivoId": dispositivo_id,
             "dispositivo": dispositivo["nombre"] if dispositivo else None,
-            "usuario": usuario["nombre"], "standId": lote[0]["standId"],
+            "usuario": usuario["nombre"], "standId": stand_id,
             "ventas": len(lote), **cuenta,
             "rechazos": [{"id": r["id"], "codigo": r["codigo"], "error": r["error"]}
                          for r in resultados if r["estado"] == "rechazada"],

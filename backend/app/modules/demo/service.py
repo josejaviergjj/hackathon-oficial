@@ -64,11 +64,16 @@ def cargar(reiniciar: bool = True) -> dict:
     admin, carmen, luis = _usuario("u-admin"), _usuario("u-arepas"), _usuario("u-cafe")
 
     # Las dos cajas abrieron temprano con su fondo.
+    abiertas = []
     for usuario, stand, fondo in ((carmen, "st-arepas", {"USD": 10, "BS": 2000}), (luis, "st-cafe", {"USD": 5, "BS": 1000})):
-        caja.abrir(usuario, stand, fondo)
+        try:
+            abiertas.append(caja.abrir(usuario, stand, fondo)["id"])
+        except Exception:  # ya tenía una caja abierta (demo sin reiniciar): se usa esa
+            pass
+    apertura = _hoy(_mas(horas[0], -15) if horas[0] >= "00:15" else "00:00")
     with almacen.transaccion() as db:
-        for sesion in db["cajas"].values():
-            sesion["abiertaEn"] = _hoy("08:30")
+        for caja_id in abiertas:
+            db["cajas"][caja_id]["abiertaEn"] = apertura
 
     # Visitantes con pasaporte.
     ana, _ = pasaporte.unirse("Ana Pérez", "04141234567")
