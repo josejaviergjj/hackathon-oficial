@@ -1,6 +1,8 @@
 /* Catálogo público (/c/:standId). Los colores y letras vienen de tema.ts
    como variables --cw-*, según el diseño que eligió el stand. */
 .cw {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: var(--cw-fondo);
   color: var(--cw-texto);
@@ -15,6 +17,7 @@
 }
 
 .cw__pagina {
+  width: 100%;
   max-width: 60rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 6rem;
@@ -240,4 +243,176 @@ a.cw__chip:hover {
   font-size: 0.85rem;
   word-break: break-all;
   color: var(--muted);
+}
+
+/* Carrito y pedido del comprador */
+.cw-boton {
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: var(--cw-radio);
+  background: var(--cw-color);
+  color: var(--cw-sobre-color);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cw-boton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cw-boton--suave {
+  background: transparent;
+  color: var(--cw-texto);
+  border: 1px solid var(--cw-linea);
+}
+
+.cw-boton--agregar {
+  align-self: flex-start;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.cw-barra {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: min(30rem, calc(100% - 2rem));
+  padding: 0.9rem 1.2rem;
+  border: none;
+  border-radius: var(--cw-radio);
+  background: var(--cw-color);
+  color: var(--cw-sobre-color);
+  font: inherit;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+  z-index: 20;
+}
+
+.cw-panel__fondo {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.45);
+  z-index: 30;
+}
+
+.cw-panel {
+  width: min(32rem, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 0.5rem 1.25rem 1.25rem;
+  border-radius: var(--cw-radio) var(--cw-radio) 0 0;
+  background: var(--cw-tarjeta);
+  color: var(--cw-texto);
+}
+
+.cw-panel__lineas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cw-panel__lineas li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--cw-linea);
+}
+
+.cw-cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cw-cantidad button {
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid var(--cw-linea);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cw-texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cw-panel__total {
+  text-align: right;
+}
+
+.cw-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.cw-campo input {
+  padding: 0.6rem;
+  border: 1px solid var(--cw-linea);
+  border-radius: var(--cw-radio);
+  background: var(--cw-fondo);
+  color: var(--cw-texto);
+  font: inherit;
+}
+
+.cw-panel__acciones {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.cw-panel__nota {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: var(--cw-suave);
+  text-align: center;
+}
+
+.cw-pedido {
+  order: -1; /* arriba del todo aunque se pinte después */
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--cw-color);
+  color: var(--cw-sobre-color);
+  z-index: 10;
+}
+
+.cw-pedido__numero {
+  font-family: var(--cw-letra-titulos);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.cw-pedido__total {
+  margin-left: auto;
+}
+
+.cw-pedido--cancelado {
+  background: #52525b;
+  color: #fff;
+}
+
+.cw-pedido .cw-boton--suave {
+  color: inherit;
+  border-color: currentColor;
 }

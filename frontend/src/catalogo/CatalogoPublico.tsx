@@ -8,6 +8,8 @@ import {
   type Moneda,
   type ProductoPublico,
 } from './api'
+import { Carrito, type Cantidades } from './Carrito'
+import { bs, usd } from './formato'
 import { cargarLetra, DISENO_POR_DEFECTO, estiloDelDiseno } from './tema'
 import './catalogo.css'
 
@@ -17,14 +19,11 @@ type Estado =
   | { tipo: 'no_publicado' }
   | { tipo: 'error'; mensaje: string }
 
-export const usd = (n: number) => `$${n.toFixed(2)}`
-export const bs = (n: number) =>
-  `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-
 const esImagen = (s: string) => /^https?:\/\//.test(s)
 
 export default function CatalogoPublico({ standId }: { standId: string }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
+  const [cantidades, setCantidades] = useState<Cantidades>({})
 
   useEffect(() => {
     const control = new AbortController()
@@ -72,6 +71,8 @@ export default function CatalogoPublico({ standId }: { standId: string }) {
   const destacados = productos.filter((x) => x.destacado)
   const resto = productos.filter((x) => !x.destacado)
   const redes = p?.redes ?? {}
+  const agregar = (id: string) => setCantidades({ ...cantidades, [id]: (cantidades[id] ?? 0) + 1 })
+  const props = { monedas, distribucion: diseno.distribucion, tarjeta: diseno.tarjeta, cantidades, agregar }
 
   return (
     <div className="cw" style={estiloDelDiseno(diseno)}>
@@ -113,19 +114,20 @@ export default function CatalogoPublico({ standId }: { standId: string }) {
         {destacados.length > 0 && (
           <section>
             <h2 className="cw__seccion">{p?.destacadosTitulo || 'Destacados'}</h2>
-            <Lista productos={destacados} monedas={monedas} distribucion={diseno.distribucion}
-              tarjeta={diseno.tarjeta} />
+            <Lista productos={destacados} {...props} />
           </section>
         )}
 
         {resto.length > 0 && (
           <section>
             {destacados.length > 0 && <h2 className="cw__seccion">Todo el menú</h2>}
-            <Lista productos={resto} monedas={monedas} distribucion={diseno.distribucion}
-              tarjeta={diseno.tarjeta} />
+            <Lista productos={resto} {...props} />
           </section>
         )}
       </main>
+
+      <Carrito standId={stand.id} productos={productos} tasa={tasa} monedas={monedas}
+        cantidades={cantidades} setCantidades={setCantidades} />
     </div>
   )
 }
@@ -135,6 +137,8 @@ function Lista(props: {
   monedas: Moneda[]
   distribucion: string
   tarjeta: string
+  cantidades: Cantidades
+  agregar: (id: string) => void
 }) {
   return (
     <ul className={`cw__lista cw__lista--${props.distribucion}`}>
@@ -150,7 +154,13 @@ function Lista(props: {
               {props.monedas.includes('BS') &&
                 (props.monedas.includes('USD') ? <small>{bs(x.precioBs)}</small> : <strong>{bs(x.precioBs)}</strong>)}
             </span>
-            {!x.disponible && <span className="cw__agotado">Agotado</span>}
+            {x.disponible ? (
+              <button type="button" className="cw-boton cw-boton--agregar" onClick={() => props.agregar(x.id)}>
+                {props.cantidades[x.id] ? `Agregar otro (${props.cantidades[x.id]})` : 'Agregar'}
+              </button>
+            ) : (
+              <span className="cw__agotado">Agotado</span>
+            )}
           </div>
         </li>
       ))}
