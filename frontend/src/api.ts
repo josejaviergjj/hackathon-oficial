@@ -1,28 +1,136 @@
 // Cliente de la API. Los endpoints y formatos salen de CONTRATO.md.
 // En local apunta a http://localhost:3001/api; en producción se define
 // VITE_API_URL (por ejemplo en el panel de Vercel).
+
+import { CLAVES, guardar, leer } from './almacenLocal'
+import { responderFalso } from './mock'
+import type {
+  Config,
+  Producto,
+  ReporteGeneral,
+  ReporteStand,
+  RespuestaSync,
+  Sesion,
+  Stand,
+  Tasa,
+  Usuario,
+  Venta,
+  VentaNueva,
+} from './tipos'
+
 export const API_URL: string =
   import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'
 
-// Hace la petición y devuelve el JSON. Si el backend responde con error,
-// lanza el mensaje de { "error": "..." } como pide el contrato.
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
-  const body = await res.json().catch(() => null)
-  if (!res.ok) {
-    const message =
-      body && typeof body.error === 'string' ? body.error : `HTTP ${res.status}`
-    throw new Error(message)
+/** El backend respondió con un error del contrato: { error, codigo }. */
+export class ApiError extends Error {
+  codigo: string
+  estado: number
+  constructor(mensaje: string, codigo: string, estado: number) {
+    super(mensaje)
+    this.codigo = codigo
+    this.estado = estado
   }
-  return body as T
 }
 
-// GET /api/health -> { "ok": true }
-export type Health = { ok: boolean }
+/** No se pudo hablar con el backend (sin internet, servidor caído, etc.). */
+export class SinConexionError extends Error {
+  constructor() {
+    super('Sin conexión con el servidor')
+  }
+}
 
-export function getHealth(signal?: AbortSignal): Promise<Health> {
-  return request<Health>('/health', { signal })
+// ---- Datos falsos (mientras el backend no tenga los endpoints) ----
+export function usandoDatosFalsos(): boolean {
+  const elegido = leer<boolean | null>(CLAVES.datosFalsos, null)
+  return elegido ?? import.meta.env.VITE_DATOS_FALSOS === '1'
+}
+export function setDatosFalsos(valor: boolean): void {
+  guardar(CLAVES.datosFalsos, valor)
+}
+
+// ---- Token de la sesión ----
+let token: string | null = leer<Sesion | null>(CLAVES.sesion, null)?.token ?? null
+export function setToken(t: string | null): void {
+  token = t
+}
+
+const TIEMPO_MAXIMO_MS = 15000
+
+async function request<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  let estado: number
+  let datos: unknown
+
+  if (usandoDatosFalsos()) {
+    ;({ estado, cuerpo: datos } = await responderFalso(metodo, ruta, cuerpo, token))
+  } else {
+    let res: Response
+    try {
+      res = await fetch(`${API_URL}${ruta}`, {
+        method: metodo,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+        signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+      })
+    } catch {
+      throw new SinConexionError()
+    }
+    // 502/503/504: el servidor no está (Render dormido o caído) => como sin internet.
+    if (res.status >= 502 && res.status <= 504) throw new SinConexionError()
+    estado = res.status
+    datos = estado === 204 ? null : await res.json().catch(() => null)
+  }
+
+  if (estado >= 400) {
+    const d = datos as { error?: unknown; codigo?: unknown } | null
+    throw new ApiError(
+      typeof d?.error === 'string' ? d.error : `HTTP ${estado}`,
+      typeof d?.codigo === 'string' ? d.codigo : `HTTP_${estado}`,
+      estado,
+    )
+  }
+  return datos as T
+}
+
+// ---- Endpoints (uno por línea de CONTRATO.md) ----
+export const getHealth = () => request<{ ok: boolean }>('GET', '/health')
+export const getConfig = () => request<Config>('GET', '/config')
+
+export const login = (usuario: string, clave: string) =>
+  request<Sesion>('POST', '/auth/login', { usuario, clave })
+export const getYo = () => request<Usuario>('GET', '/auth/yo')
+
+export const getTasa = () => request<Tasa>('GET', '/tasa')
+export const putTasa = (bsPorUsd: number) => request<Tasa>('PUT', '/tasa', { bsPorUsd })
+
+export const getStands = () => request<Stand[]>('GET', '/stands')
+export const crearStand = (nombre: string, usuario: string) =>
+  request<Stand>('POST', '/stands', { nombre, usuario })
+
+export const getProductos = (standId: string) =>
+  request<Producto[]>('GET', `/stands/${standId}/productos`)
+export const crearProducto = (standId: string, p: Omit<Producto, 'id' | 'standId'>) =>
+  request<Producto>('POST', `/stands/${standId}/productos`, p)
+export const editarProducto = (id: string, cambios: Partial<Omit<Producto, 'id' | 'standId'>>) =>
+  request<Producto>('PATCH', `/productos/${id}`, cambios)
+export const borrarProducto = (id: string) => request<null>('DELETE', `/productos/${id}`)
+
+export const crearVenta = (venta: VentaNueva) => request<Venta>('POST', '/ventas', venta)
+export const sincronizarVentas = (ventas: VentaNueva[]) =>
+  request<RespuestaSync>('POST', '/ventas/sincronizar', { ventas })
+export const getVentas = (filtro: { standId?: string; fecha?: string } = {}) =>
+  request<Venta[]>('GET', `/ventas?${new URLSearchParams(filtro)}`)
+
+export const getReporteStand = (standId: string, fecha?: string) =>
+  request<ReporteStand>('GET', `/reportes/stand/${standId}${fecha ? `?fecha=${fecha}` : ''}`)
+export const getReporteGeneral = (fecha?: string) =>
+  request<ReporteGeneral>('GET', `/reportes/general${fecha ? `?fecha=${fecha}` : ''}`)
+
+/** Texto para mostrar cualquier error al usuario. */
+export function mensajeDeError(e: unknown): string {
+  if (e instanceof SinConexionError) return 'Sin conexión con el servidor.'
+  if (e instanceof Error) return e.message
+  return 'Error desconocido'
 }

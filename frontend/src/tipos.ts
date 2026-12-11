@@ -1,0 +1,138 @@
+// Tipos de la API, copiados de CONTRATO.md. Si el contrato cambia, cambia esto.
+
+export type Rol = 'organizador' | 'emprendedor'
+export type Moneda = 'USD' | 'BS'
+
+export interface Usuario {
+  id: string
+  nombre: string
+  usuario: string
+  rol: Rol
+  standId: string | null
+}
+export interface Stand {
+  id: string
+  nombre: string
+  emprendedor: string
+}
+export interface Producto {
+  id: string
+  standId: string
+  nombre: string
+  precioUsd: number
+  stock: number
+  emoji: string
+}
+export interface Tasa {
+  bsPorUsd: number
+  actualizadaEn: string
+}
+
+export interface ItemVenta {
+  productoId: string
+  cantidad: number
+}
+export interface LineaVenta {
+  productoId: string
+  nombre: string
+  precioUsd: number
+  cantidad: number
+  subtotalUsd: number
+}
+export interface Pago {
+  metodo: string
+  moneda: Moneda
+  monto: number
+  referencia?: string
+}
+export interface ParteVuelto {
+  moneda: Moneda
+  monto: number
+}
+
+export interface VentaNueva {
+  id: string
+  standId: string
+  hechaEn: string
+  tasa: number
+  items: ItemVenta[]
+  pagos: Pago[]
+  vuelto: ParteVuelto[]
+  sinConexion: boolean
+}
+
+export interface Venta extends Omit<VentaNueva, 'items'> {
+  lineas: LineaVenta[]
+  totalUsd: number
+  totalBs: number
+  vendedorId: string
+  recibidaEn: string
+  alertas: string[]
+}
+
+export interface MetodoPago {
+  id: string
+  nombre: string
+  moneda: Moneda
+  daVuelto: boolean
+  pideReferencia: boolean
+}
+export interface Config {
+  monedas: Moneda[]
+  metodosPago: MetodoPago[]
+}
+
+export interface Sesion {
+  token: string
+  usuario: Usuario
+}
+
+export interface ResultadoSync {
+  id: string
+  estado: 'creada' | 'ya_existia' | 'rechazada'
+  codigo?: string
+  error?: string
+}
+export interface RespuestaSync {
+  resultados: ResultadoSync[]
+  productos: Producto[]
+}
+
+export interface MontoPorMetodo {
+  metodo: string
+  moneda: Moneda
+  monto: number
+}
+export interface Alerta {
+  ventaId: string
+  codigo: string
+  detalle: string
+}
+export type PorMoneda = Record<Moneda, number>
+
+export interface ReporteStand {
+  standId: string
+  nombre: string
+  fecha: string
+  cantidadVentas: number
+  totalUsd: number
+  totalBs: number
+  porMetodo: MontoPorMetodo[]
+  vueltoEntregado: PorMoneda
+  efectivoEnCaja: PorMoneda
+  productos: { productoId: string; nombre: string; cantidad: number; totalUsd: number }[]
+  ventasSinConexion: number
+  alertas: Alerta[]
+}
+
+export interface ReporteGeneral {
+  fecha: string
+  tasa: number
+  cantidadVentas: number
+  totalUsd: number
+  totalBs: number
+  porMetodo: MontoPorMetodo[]
+  efectivoEnCaja: PorMoneda
+  stands: { standId: string; nombre: string; cantidadVentas: number; totalUsd: number }[]
+  alertas: Alerta[]
+}

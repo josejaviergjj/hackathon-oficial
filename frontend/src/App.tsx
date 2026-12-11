@@ -1,77 +1,98 @@
 import { useCallback, useEffect, useState } from 'react'
-import { API_URL, getHealth } from './api'
+import { ApiError, getConfig, getTasa, getYo, setToken } from './api'
+import { borrar, CLAVES, guardar, leer } from './almacenLocal'
+import { bs } from './formato'
+import { Login } from './pantallas/Login'
+import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 
-type Status =
-  | { kind: 'checking' }
-  | { kind: 'ok' }
-  | { kind: 'error'; message: string }
+type Vista = 'caja' | 'inventario' | 'reporte' | 'tasa' | 'stands' | 'general'
 
-const POLL_MS = 5000
+const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
+  emprendedor: [
+    { id: 'caja', texto: '🧾 Caja' },
+    { id: 'inventario', texto: '📦 Inventario' },
+    { id: 'reporte', texto: '📊 Reporte del día' },
+  ],
+  organizador: [
+    { id: 'tasa', texto: '💱 Tasa' },
+    { id: 'stands', texto: '🏪 Stands' },
+    { id: 'general', texto: '📊 Reporte general' },
+  ],
+}
 
 function App() {
-  const [status, setStatus] = useState<Status>({ kind: 'checking' })
-  const [checkedAt, setCheckedAt] = useState<Date | null>(null)
+  const [sesion, setSesion] = useState<Sesion | null>(() => leer(CLAVES.sesion, null))
+  const [config, setConfig] = useState<Config | null>(() => leer(CLAVES.config, null))
+  const [tasa, setTasa] = useState<Tasa | null>(() => leer(CLAVES.tasa, null))
+  const [vista, setVista] = useState<Vista | null>(null)
 
-  const check = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const health = await getHealth(signal)
-      setStatus(
-        health.ok
-          ? { kind: 'ok' }
-          : { kind: 'error', message: 'El backend respondió ok: false' },
-      )
-    } catch (err) {
-      if (signal?.aborted) return
-      const message =
-        err instanceof TypeError
-          ? 'No se pudo conectar (¿está corriendo el backend?)'
-          : err instanceof Error
-            ? err.message
-            : 'Error desconocido'
-      setStatus({ kind: 'error', message })
-    }
-    setCheckedAt(new Date())
+  const salir = useCallback(() => {
+    borrar(CLAVES.sesion)
+    setToken(null)
+    setSesion(null)
+    setVista(null)
   }, [])
 
-  // Comprueba al cargar y luego cada POLL_MS.
-  useEffect(() => {
-    const controller = new AbortController()
-    check(controller.signal)
-    const id = setInterval(() => check(controller.signal), POLL_MS)
-    return () => {
-      controller.abort()
-      clearInterval(id)
+  // Al entrar (o al abrir con sesión guardada): refrescar config y tasa.
+  // Si no hay internet seguimos con lo guardado: la sesión NO se cierra.
+  const refrescar = useCallback(async () => {
+    try {
+      const [c, t] = await Promise.all([getConfig(), getTasa()])
+      guardar(CLAVES.config, c)
+      guardar(CLAVES.tasa, t)
+      setConfig(c)
+      setTasa(t)
+      await getYo()
+    } catch (e) {
+      if (e instanceof ApiError && e.estado === 401) salir()
     }
-  }, [check])
+  }, [salir])
 
-  const label =
-    status.kind === 'ok'
-      ? 'Backend conectado'
-      : status.kind === 'error'
-        ? 'Backend desconectado'
-        : 'Comprobando…'
+  useEffect(() => {
+    if (sesion) refrescar()
+  }, [sesion, refrescar])
+
+  function entrar(s: Sesion) {
+    guardar(CLAVES.sesion, s)
+    setToken(s.token)
+    setSesion(s)
+  }
+
+  if (!sesion) return <Login onEntrar={entrar} />
+
+  const { usuario } = sesion
+  const menu = MENU[usuario.rol]
+  const actual = vista ?? menu[0].id
 
   return (
-    <main className="health">
-      <h1>Estado del backend</h1>
+    <div className="app">
+      <header className="barra">
+        <div className="barra__quien">
+          <strong>{usuario.nombre}</strong>
+          <span className="muted pequeno">
+            {usuario.rol === 'organizador' ? 'Organizador' : `Stand ${usuario.standId}`}
+          </span>
+        </div>
+        <div className="barra__tasa" title="Tasa del día">
+          {tasa ? <>1 $ = {bs(tasa.bsPorUsd)}</> : 'Sin tasa'}
+        </div>
+        <button onClick={salir}>Salir</button>
+      </header>
 
-      <div className={`status status--${status.kind}`} role="status">
-        <span className="dot" aria-hidden="true" />
-        <span>{label}</span>
-      </div>
+      <nav className="menu">
+        {menu.map((m) => (
+          <button key={m.id} className={m.id === actual ? 'activo' : ''} onClick={() => setVista(m.id)}>
+            {m.texto}
+          </button>
+        ))}
+      </nav>
 
-      {status.kind === 'error' && <p className="detail">{status.message}</p>}
-
-      <p className="meta">
-        <code>GET {API_URL}/health</code>
-        {checkedAt && <> · última comprobación {checkedAt.toLocaleTimeString()}</>}
-      </p>
-
-      <button type="button" onClick={() => check()}>
-        Comprobar ahora
-      </button>
-    </main>
+      <main className="contenido">
+        {!config && <p className="muted">Cargando configuración…</p>}
+        <p className="muted">Pantalla «{menu.find((m) => m.id === actual)?.texto}» en construcción.</p>
+      </main>
+    </div>
   )
 }
 

@@ -1,0 +1,373 @@
+// Backend FALSO que corre en el navegador y responde igual que CONTRATO.md.
+// Sirve para avanzar mientras el backend real no tiene los endpoints.
+// Se activa con VITE_DATOS_FALSOS=1 o con el interruptor "Datos falsos" del login.
+// Guarda sus datos en localStorage (clave caja.mock.db).
+
+import { CLAVES, guardar, leer } from './almacenLocal'
+import { diaVenezuela, r2 } from './formato'
+import type {
+  Alerta,
+  Config,
+  LineaVenta,
+  MontoPorMetodo,
+  Producto,
+  ReporteGeneral,
+  ReporteStand,
+  ResultadoSync,
+  Stand,
+  Tasa,
+  Usuario,
+  Venta,
+  VentaNueva,
+} from './tipos'
+
+type UsuarioDb = Usuario & { clave: string }
+interface Db {
+  tasa: Tasa
+  usuarios: UsuarioDb[]
+  stands: Stand[]
+  productos: Producto[]
+  ventas: Venta[]
+}
+
+const CONFIG: Config = {
+  monedas: ['USD', 'BS'],
+  metodosPago: [
+    { id: 'efectivo_bs', nombre: 'Efectivo Bs', moneda: 'BS', daVuelto: true, pideReferencia: false },
+    { id: 'divisas', nombre: 'Divisas ($)', moneda: 'USD', daVuelto: true, pideReferencia: false },
+    { id: 'pago_movil', nombre: 'Pago móvil', moneda: 'BS', daVuelto: false, pideReferencia: true },
+  ],
+}
+
+function semilla(): Db {
+  const p = (id: string, standId: string, nombre: string, precioUsd: number, stock: number, emoji: string): Producto => ({
+    id, standId, nombre, precioUsd, stock, emoji,
+  })
+  return {
+    tasa: { bsPorUsd: 52.5, actualizadaEn: new Date().toISOString() },
+    usuarios: [
+      { id: 'u-admin', nombre: 'Organización de la feria', usuario: 'admin', rol: 'organizador', standId: null, clave: '1234' },
+      { id: 'u-arepas', nombre: 'Carmen Rivas', usuario: 'arepas', rol: 'emprendedor', standId: 'st-arepas', clave: '1234' },
+      { id: 'u-cafe', nombre: 'Luis Méndez', usuario: 'cafe', rol: 'emprendedor', standId: 'st-cafe', clave: '1234' },
+    ],
+    stands: [
+      { id: 'st-arepas', nombre: 'Arepas Doña Carmen', emprendedor: 'Carmen Rivas' },
+      { id: 'st-cafe', nombre: 'Café de la Montaña', emprendedor: 'Luis Méndez' },
+    ],
+    productos: [
+      p('p-reina', 'st-arepas', 'Arepa reina pepiada', 3.5, 20, '🫓'),
+      p('p-pabellon', 'st-arepas', 'Arepa pabellón', 4.0, 15, '🫓'),
+      p('p-tequenos', 'st-arepas', 'Tequeños (6)', 2.5, 30, '🧀'),
+      p('p-malta', 'st-arepas', 'Malta', 1.0, 24, '🥤'),
+      p('p-guayoyo', 'st-cafe', 'Guayoyo', 1.0, 50, '☕'),
+      p('p-marron', 'st-cafe', 'Marrón grande', 1.5, 40, '☕'),
+      p('p-golfeado', 'st-cafe', 'Golfeado', 2.0, 12, '🥐'),
+      p('p-torta', 'st-cafe', 'Última torta de chocolate', 3.0, 1, '🍰'),
+    ],
+    ventas: [],
+  }
+}
+
+/** Borra los datos falsos y vuelve a los de prueba. */
+export function reiniciarMock(): void {
+  guardar(CLAVES.mock, semilla())
+}
+
+class Fallo extends Error {
+  estado: number
+  codigo: string
+  constructor(estado: number, codigo: string, mensaje: string) {
+    super(mensaje)
+    this.estado = estado
+    this.codigo = codigo
+  }
+}
+
+const sinClave = ({ clave: _c, ...u }: UsuarioDb): Usuario => u
+
+function usuarioDelToken(db: Db, token: string | null): Usuario {
+  const u = db.usuarios.find((x) => token === `falso-${x.id}`)
+  if (!u) throw new Fallo(401, 'NO_AUTENTICADO', 'Inicia sesión de nuevo.')
+  return sinClave(u)
+}
+
+function soloOrganizador(u: Usuario) {
+  if (u.rol !== 'organizador') throw new Fallo(403, 'SIN_PERMISO', 'Solo el organizador puede hacer esto.')
+}
+
+function puedeVerStand(u: Usuario, standId: string) {
+  if (u.rol !== 'organizador' && u.standId !== standId)
+    throw new Fallo(403, 'SIN_PERMISO', 'Ese stand no es tuyo.')
+}
+
+const enUsd = (monto: number, moneda: string, tasa: number) => (moneda === 'USD' ? monto : monto / tasa)
+
+/** Registra una venta. `porSync` = viene de la cola sin internet. */
+function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { venta: Venta; nueva: boolean } {
+  const existente = db.ventas.find((x) => x.id === v.id)
+  if (existente) return { venta: existente, nueva: false }
+  puedeVerStand(u, v.standId)
+  if (!v.items?.length) throw new Fallo(400, 'DATOS_INVALIDOS', 'La venta no tiene productos.')
+
+  const lineas: LineaVenta[] = []
+  for (const item of v.items) {
+    const prod = db.productos.find((p) => p.id === item.productoId && p.standId === v.standId)
+    if (!prod) throw new Fallo(404, 'NO_ENCONTRADO', 'Producto no existe.')
+    if (prod.stock < item.cantidad) throw new Fallo(409, 'SIN_STOCK', `Ya no quedan ${prod.nombre}`)
+    lineas.push({
+      productoId: prod.id,
+      nombre: prod.nombre,
+      precioUsd: prod.precioUsd,
+      cantidad: item.cantidad,
+      subtotalUsd: r2(prod.precioUsd * item.cantidad),
+    })
+  }
+  const totalUsd = r2(lineas.reduce((s, l) => s + l.subtotalUsd, 0))
+
+  // Solo el efectivo da vuelto.
+  const efectivoUsd = v.pagos
+    .filter((p) => CONFIG.metodosPago.find((m) => m.id === p.metodo)?.daVuelto)
+    .reduce((s, p) => s + enUsd(p.monto, p.moneda, v.tasa), 0)
+  const vueltoUsd = v.vuelto.reduce((s, p) => s + enUsd(p.monto, p.moneda, v.tasa), 0)
+  if (v.vuelto.some((p) => p.monto < 0) || vueltoUsd > efectivoUsd + 0.01)
+    throw new Fallo(400, 'VUELTO_INVALIDO', 'El vuelto solo puede salir del efectivo.')
+  const pagadoUsd = v.pagos.reduce((s, p) => s + enUsd(p.monto, p.moneda, v.tasa), 0)
+  if (Math.abs(pagadoUsd - vueltoUsd - totalUsd) > 0.01)
+    throw new Fallo(400, 'PAGO_NO_CUADRA', 'Los pagos menos el vuelto no dan el total.')
+
+  const alertas: string[] = []
+  for (const p of v.pagos) {
+    if (!p.referencia) continue
+    const repetida = db.ventas.some((x) => x.pagos.some((q) => q.metodo === p.metodo && q.referencia === p.referencia))
+    if (repetida) {
+      if (!porSync) throw new Fallo(409, 'PAGO_MOVIL_REPETIDO', `La referencia ${p.referencia} ya se usó.`)
+      alertas.push('PAGO_MOVIL_REPETIDO')
+    }
+  }
+
+  for (const l of lineas) {
+    const prod = db.productos.find((p) => p.id === l.productoId)!
+    prod.stock -= l.cantidad
+  }
+  const { items: _i, ...resto } = v
+  const venta: Venta = {
+    ...resto,
+    lineas,
+    totalUsd,
+    totalBs: r2(totalUsd * v.tasa),
+    vendedorId: u.id,
+    recibidaEn: new Date().toISOString(),
+    alertas,
+  }
+  db.ventas.push(venta)
+  return { venta, nueva: true }
+}
+
+function ventasDelDia(db: Db, fecha: string, standId?: string) {
+  return db.ventas.filter((v) => diaVenezuela(v.hechaEn) === fecha && (!standId || v.standId === standId))
+}
+
+function resumir(ventas: Venta[]) {
+  const porMetodo: MontoPorMetodo[] = []
+  const efectivoEnCaja = { USD: 0, BS: 0 }
+  const vueltoEntregado = { USD: 0, BS: 0 }
+  const alertas: Alerta[] = []
+  for (const v of ventas) {
+    for (const p of v.pagos) {
+      const fila = porMetodo.find((x) => x.metodo === p.metodo && x.moneda === p.moneda)
+      if (fila) fila.monto = r2(fila.monto + p.monto)
+      else porMetodo.push({ metodo: p.metodo, moneda: p.moneda, monto: p.monto })
+      if (CONFIG.metodosPago.find((m) => m.id === p.metodo)?.daVuelto)
+        efectivoEnCaja[p.moneda] = r2(efectivoEnCaja[p.moneda] + p.monto)
+    }
+    for (const q of v.vuelto) {
+      vueltoEntregado[q.moneda] = r2(vueltoEntregado[q.moneda] + q.monto)
+      efectivoEnCaja[q.moneda] = r2(efectivoEnCaja[q.moneda] - q.monto)
+    }
+    for (const a of v.alertas) {
+      const ref = v.pagos.find((p) => p.referencia)?.referencia ?? ''
+      alertas.push({ ventaId: v.id, codigo: a, detalle: `Referencia ${ref}` })
+    }
+  }
+  return {
+    cantidadVentas: ventas.length,
+    totalUsd: r2(ventas.reduce((s, v) => s + v.totalUsd, 0)),
+    totalBs: r2(ventas.reduce((s, v) => s + v.totalBs, 0)),
+    porMetodo,
+    efectivoEnCaja,
+    vueltoEntregado,
+    alertas,
+  }
+}
+
+type Respuesta = { estado: number; cuerpo: unknown }
+
+function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string | null): Respuesta {
+  const [ruta, query = ''] = url.split('?')
+  const params = new URLSearchParams(query)
+  const partes = ruta.split('/').filter(Boolean)
+  const ok = (c: unknown, estado = 200): Respuesta => ({ estado, cuerpo: c })
+  const es = (m: string, patron: string) => {
+    const pp = patron.split('/').filter(Boolean)
+    return metodo === m && pp.length === partes.length && pp.every((x, i) => x.startsWith(':') || x === partes[i])
+  }
+
+  if (es('GET', '/health')) return ok({ ok: true })
+  if (es('GET', '/config')) return ok(CONFIG)
+  if (es('POST', '/auth/login')) {
+    const u = db.usuarios.find((x) => x.usuario === cuerpo?.usuario && x.clave === cuerpo?.clave)
+    if (!u) throw new Fallo(401, 'CREDENCIALES', 'Usuario o clave incorrectos.')
+    return ok({ token: `falso-${u.id}`, usuario: sinClave(u) })
+  }
+  if (es('GET', '/tasa')) return ok(db.tasa)
+  if (es('GET', '/publico/stands/:id/catalogo')) {
+    const stand = db.stands.find((s) => s.id === partes[2])
+    if (!stand) throw new Fallo(404, 'NO_ENCONTRADO', 'Stand no existe.')
+    return ok({
+      stand: { id: stand.id, nombre: stand.nombre },
+      tasa: db.tasa.bsPorUsd,
+      productos: db.productos
+        .filter((p) => p.standId === stand.id)
+        .map((p) => ({ id: p.id, nombre: p.nombre, emoji: p.emoji, precioUsd: p.precioUsd, precioBs: r2(p.precioUsd * db.tasa.bsPorUsd), disponible: p.stock > 0 })),
+    })
+  }
+
+  // De aquí en adelante, con sesión.
+  const u = usuarioDelToken(db, token)
+
+  if (es('GET', '/auth/yo')) return ok(u)
+  if (es('PUT', '/tasa')) {
+    soloOrganizador(u)
+    if (!(cuerpo?.bsPorUsd > 0)) throw new Fallo(400, 'DATOS_INVALIDOS', 'La tasa debe ser mayor que 0.')
+    db.tasa = { bsPorUsd: Number(cuerpo.bsPorUsd), actualizadaEn: new Date().toISOString() }
+    return ok(db.tasa)
+  }
+  if (es('GET', '/stands'))
+    return ok(u.rol === 'organizador' ? db.stands : db.stands.filter((s) => s.id === u.standId))
+  if (es('POST', '/stands')) {
+    soloOrganizador(u)
+    const nombre = String(cuerpo?.nombre ?? '').trim()
+    const usuario = String(cuerpo?.usuario ?? '').trim().toLowerCase()
+    if (!nombre || !usuario) throw new Fallo(400, 'DATOS_INVALIDOS', 'Faltan nombre o usuario.')
+    if (db.usuarios.some((x) => x.usuario === usuario)) throw new Fallo(409, 'USUARIO_EXISTE', 'Ese usuario ya existe.')
+    const stand: Stand = { id: `st-${usuario}`, nombre, emprendedor: nombre }
+    db.stands.push(stand)
+    db.usuarios.push({ id: `u-${usuario}`, nombre, usuario, rol: 'emprendedor', standId: stand.id, clave: '1234' })
+    return ok(stand, 201)
+  }
+  if (es('GET', '/stands/:id/productos')) {
+    puedeVerStand(u, partes[1])
+    return ok(db.productos.filter((p) => p.standId === partes[1]))
+  }
+  if (es('POST', '/stands/:id/productos')) {
+    puedeVerStand(u, partes[1])
+    const prod: Producto = {
+      id: `p-${crypto.randomUUID().slice(0, 8)}`,
+      standId: partes[1],
+      nombre: String(cuerpo?.nombre ?? '').trim() || 'Producto',
+      precioUsd: Number(cuerpo?.precioUsd) || 0,
+      stock: Math.max(0, Math.floor(Number(cuerpo?.stock) || 0)),
+      emoji: cuerpo?.emoji || '🛍️',
+    }
+    db.productos.push(prod)
+    return ok(prod, 201)
+  }
+  if (es('PATCH', '/productos/:id') || es('DELETE', '/productos/:id')) {
+    const prod = db.productos.find((p) => p.id === partes[1])
+    if (!prod) throw new Fallo(404, 'NO_ENCONTRADO', 'Producto no existe.')
+    puedeVerStand(u, prod.standId)
+    if (metodo === 'DELETE') {
+      db.productos = db.productos.filter((p) => p.id !== prod.id)
+      return ok(null, 204)
+    }
+    for (const k of ['nombre', 'precioUsd', 'stock', 'emoji'] as const)
+      if (cuerpo?.[k] !== undefined) (prod as any)[k] = cuerpo[k]
+    return ok(prod)
+  }
+  if (es('POST', '/ventas')) {
+    const { venta, nueva } = registrarVenta(db, u, cuerpo, false)
+    return ok(venta, nueva ? 201 : 200)
+  }
+  if (es('POST', '/ventas/sincronizar')) {
+    const ventas = [...(cuerpo?.ventas ?? [])] as VentaNueva[]
+    ventas.sort((a, b) => a.hechaEn.localeCompare(b.hechaEn))
+    const resultados: ResultadoSync[] = ventas.map((v) => {
+      try {
+        return { id: v.id, estado: registrarVenta(db, u, v, true).nueva ? 'creada' : 'ya_existia' }
+      } catch (e) {
+        const f = e as Fallo
+        return { id: v.id, estado: 'rechazada', codigo: f.codigo, error: f.message }
+      }
+    })
+    const standId = u.standId ?? ventas[0]?.standId
+    return ok({ resultados, productos: db.productos.filter((p) => p.standId === standId) })
+  }
+  if (es('GET', '/ventas')) {
+    let ventas = db.ventas.filter((v) => u.rol === 'organizador' || v.standId === u.standId)
+    const standId = params.get('standId')
+    const fecha = params.get('fecha')
+    if (standId) ventas = ventas.filter((v) => v.standId === standId)
+    if (fecha) ventas = ventas.filter((v) => diaVenezuela(v.hechaEn) === fecha)
+    return ok([...ventas].sort((a, b) => b.hechaEn.localeCompare(a.hechaEn)))
+  }
+  if (es('GET', '/reportes/stand/:id')) {
+    puedeVerStand(u, partes[2])
+    const stand = db.stands.find((s) => s.id === partes[2])
+    if (!stand) throw new Fallo(404, 'NO_ENCONTRADO', 'Stand no existe.')
+    const fecha = params.get('fecha') || diaVenezuela()
+    const ventas = ventasDelDia(db, fecha, stand.id)
+    const productos: ReporteStand['productos'] = []
+    for (const l of ventas.flatMap((v) => v.lineas)) {
+      const fila = productos.find((x) => x.productoId === l.productoId)
+      if (fila) {
+        fila.cantidad += l.cantidad
+        fila.totalUsd = r2(fila.totalUsd + l.subtotalUsd)
+      } else productos.push({ productoId: l.productoId, nombre: l.nombre, cantidad: l.cantidad, totalUsd: l.subtotalUsd })
+    }
+    const reporte: ReporteStand = {
+      standId: stand.id,
+      nombre: stand.nombre,
+      fecha,
+      ...resumir(ventas),
+      productos,
+      ventasSinConexion: ventas.filter((v) => v.sinConexion).length,
+    }
+    return ok(reporte)
+  }
+  if (es('GET', '/reportes/general')) {
+    soloOrganizador(u)
+    const fecha = params.get('fecha') || diaVenezuela()
+    const ventas = ventasDelDia(db, fecha)
+    const { vueltoEntregado: _v, ...resumen } = resumir(ventas)
+    const reporte: ReporteGeneral = {
+      fecha,
+      tasa: db.tasa.bsPorUsd,
+      ...resumen,
+      stands: db.stands.map((s) => {
+        const vs = ventas.filter((v) => v.standId === s.id)
+        return { standId: s.id, nombre: s.nombre, cantidadVentas: vs.length, totalUsd: r2(vs.reduce((t, v) => t + v.totalUsd, 0)) }
+      }),
+    }
+    return ok(reporte)
+  }
+  throw new Fallo(404, 'NO_ENCONTRADO', `Ruta falsa no implementada: ${metodo} ${ruta}`)
+}
+
+/** Responde como lo haría el backend: { estado, cuerpo }. */
+export async function responderFalso(
+  metodo: string,
+  url: string,
+  cuerpo: unknown,
+  token: string | null,
+): Promise<Respuesta> {
+  await new Promise((r) => setTimeout(r, 150)) // un poco de latencia, como en la vida real
+  const db = leer<Db | null>(CLAVES.mock, null) ?? semilla()
+  try {
+    const r = atender(db, metodo, url, structuredClone(cuerpo), token)
+    guardar(CLAVES.mock, db)
+    return structuredClone(r)
+  } catch (e) {
+    if (e instanceof Fallo) return { estado: e.estado, cuerpo: { error: e.message, codigo: e.codigo } }
+    throw e
+  }
+}

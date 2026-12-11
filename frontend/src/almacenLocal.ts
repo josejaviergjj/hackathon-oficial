@@ -1,0 +1,31 @@
+// Lo que se guarda en el navegador (localStorage). Todo pasa por aquí para que
+// las claves estén en un solo sitio.
+
+export const CLAVES = {
+  sesion: 'caja.sesion',
+  config: 'caja.config',
+  tasa: 'caja.tasa',
+  productos: (standId: string) => `caja.productos.${standId}`,
+  cola: 'caja.cola',
+  rechazadas: 'caja.rechazadas',
+  simularSinInternet: 'caja.simularSinInternet',
+  datosFalsos: 'caja.datosFalsos',
+  mock: 'caja.mock.db',
+} as const
+
+export function leer<T>(clave: string, porDefecto: T): T {
+  try {
+    const texto = localStorage.getItem(clave)
+    return texto === null ? porDefecto : (JSON.parse(texto) as T)
+  } catch {
+    return porDefecto
+  }
+}
+
+export function guardar(clave: string, valor: unknown): void {
+  localStorage.setItem(clave, JSON.stringify(valor))
+}
+
+export function borrar(clave: string): void {
+  localStorage.removeItem(clave)
+}
