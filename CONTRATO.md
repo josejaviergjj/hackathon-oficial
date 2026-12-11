@@ -688,3 +688,33 @@ interface Movimiento { id: string; cuentaId: string; tipo: "ingreso" | "retiro" 
 - `PATCH /api/pedidos/:id/pago` 🔒 `{ estado: "verificado"|"rechazado", motivo? }` (el stand lo revisa en Pedidos).
 - Al cobrar el pedido la caja precarga la referencia en el pago móvil y manda `pedidoId`: así no sale como
   repetida. Si OTRA venta trae una referencia reportada en un pedido → 409 `PAGO_MOVIL_REPETIDO`.
+
+## Pagar por internet, métodos venezolanos y borrar stands (14:15)
+
+**Pagar el pedido por internet (sin pasar por la caja):** el comprador ve `datosDePago` en el catálogo
+(o en la feria), paga desde su teléfono y reporta (`POST /api/publico/pedidos/:id/pago`). El stand lo
+revisa con `PATCH /api/pedidos/:id/pago { "estado": "verificado" }` y **el pedido se cobra solo**:
+se registra la venta con ese pago, baja el stock, el pedido queda `estado: "cobrado"` con
+`pagadoPorInternet: true` y `pagoReportado.ventaId` (su recibo). Mandar `"cobrar": false` solo verifica.
+- Si el pago no alcanza (más de 1 % por debajo): queda verificado, el pedido sigue abierto y
+  `pagoReportado.faltaUsd` dice cuánto falta (se termina en la caja).
+- Si sobra: la venta registra el total y `pagoReportado.sobranteUsd` lo anota.
+- Si no se pudo cobrar (se acabó el stock, cambió el precio): `pagoReportado.errorAlCobrar` con el motivo.
+
+**Métodos de pago de fábrica** (además de efectivo Bs, divisas y pago móvil): `punto_venta` (BS),
+`transferencia_bs` (BS), `biopago` (BS, inactivo), `zelle` (USD), `binance` (USDT, moneda nueva de fábrica
+con `porUsd` 1), `paypal` (USD, inactivo), `cashea` (USD, inactivo). Campos nuevos de `MetodoPago`:
+`aDistancia` (el comprador lo paga desde su teléfono: sale en `datosDePago` y se puede reportar),
+`ayuda` (texto de cómo se paga) y `deFabrica`. El organizador activa o desactiva con `PUT /api/metodos-pago/:id`.
+- Cada stand nace con 5 cuentas: "Caja $", "Caja Bs", "Banco Bs" (pago móvil, transferencia, punto,
+  Biopago), "Cuenta en $" (Zelle, PayPal, Cashea) y "Binance" (USDT). Los stands de prueba ya traen
+  sus datos de cobro (Banesco/Mercantil, Zelle y Binance).
+- **Crear un método con sus datos en un paso:** `POST /api/metodos-pago` acepta `datosCobro`
+  (`{ banco, telefono, documento, titular, correo, numeroCuenta }`) y/o `cuentaId`: crea su cuenta en el
+  stand (o lo mete en esa cuenta) y queda listo para salir en el QR. Responde con `cuentaId`.
+
+**Borrar stands** (organizador):
+- `DELETE /api/stands/:id` → `{ ok, modo: "borrado" | "archivado", ventas }`. Sin ventas se borra del
+  todo; con ventas se ARCHIVA: sale de la feria, del login y de las listas, sus ventas siguen sumando
+  en el reporte general y sus recibos se siguen viendo.
+- `GET /api/stands/archivados` → `{ standId, nombre, ventas, en }[]` · `POST /api/stands/:id/restaurar` → `Stand`.
