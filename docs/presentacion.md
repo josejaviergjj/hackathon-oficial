@@ -1,73 +1,60 @@
-# Presentación al jurado
+# Presentación al jurado — Caja de feria
 
 Ponente: Charlin (`charlincharlin`).
-Duración objetivo: **3–5 minutos + preguntas** (confirmar con la organización: ____ min).
-Regla de oro: **la demo es el centro**. Menos diapositivas, más producto funcionando.
+Duración: **3 min de demo** + preguntas. Regla de oro: **la demo es el centro**.
 
-| Bloque | Tiempo | Diapositivas |
+| Bloque | Tiempo | Qué se ve |
 |---|---|---|
-| 1. Problema | 30–45 s | 1 |
-| 2. Solución | 30–45 s | 1 |
-| 3. Demo | 2–3 min | 0 (producto en vivo) |
-| 4. Equipo y cierre | 20–30 s | 1 |
+| 1. Problema | 20 s | 1 diapositiva |
+| 2. Solución | 20 s | 1 diapositiva |
+| 3. Demo | 2 min 10 s | producto en vivo |
+| 4. Equipo y cierre | 10 s | 1 diapositiva |
 
 ---
 
-## 1. Problema
+## 1. Problema (20 s)
 
-**Frase gancho** (una sola, que se entienda sin contexto):
-> _Ej.: "Cada semana, X personas pierden Y por culpa de Z."_
+> "En una feria de emprendedores cada stand cobra en bolívares, en dólares y por
+> pago móvil, con una tasa que cambia cada día, da vuelto mezclado… y cuando se
+> cae el internet, se deja de vender o se anota en un cuaderno."
 
-- ¿A quién le pasa? _____
-- ¿Qué les duele exactamente? _____
-- ¿Cómo lo resuelven hoy y por qué no basta? _____
-- Dato o ejemplo concreto (una cifra, una historia de 1 frase): _____
+## 2. Solución (20 s)
 
-## 2. Solución
+> "**Caja de feria** es una caja en el navegador para cada stand: cobra en $ y Bs con
+> la tasa del BCV, da vuelto mixto, descuenta el inventario y **sigue vendiendo sin
+> internet**. El organizador ve todo en un reporte."
 
-**En una frase:**
-> _"[Nombre del proyecto] permite a [quién] [hacer qué] sin [el dolor de antes]."_
+Tecnología (una línea): React + Vite · Python + FastAPI · Vercel + Render.
 
-- Qué hace (3 puntos como máximo):
-  1. _____
-  2. _____
-  3. _____
-- Por qué es diferente o mejor: _____
-- Tecnología (una línea, solo si suma): React + Vite · Node/Express · _____
+## 3. Demo (2 min 10 s) — guion
 
-## 3. Demo
+URL: **https://hackathon-oficial.vercel.app** · usuarios de prueba: `admin`, `arepas`, `cafe` (clave `1234`).
 
-URL pública: `https://_____.vercel.app` (ver `docs/deploy.md`)
+| # | Tiempo | Acción en pantalla | Lo que digo |
+|---|---|---|---|
+| 1 | 0:00 | Entro como `admin` (organizador) | "Soy la organizadora de la feria." |
+| 2 | 0:10 | Muestro la **tasa del día** (automática del BCV) | "La tasa se lee sola del BCV cada hora; si hace falta la fijo a mano." |
+| 3 | 0:20 | Cierro sesión, entro como `arepas` → caja | "Ahora soy Carmen, de Arepas Doña Carmen." |
+| 4 | 0:30 | Vendo 2 Arepas reina pepiada (7,00 $), cobro **5 $ en divisas + el resto en pago móvil** | "Cada producto sale en $ y en Bs. El cliente paga una parte en dólares y otra por pago móvil." |
+| 5 | 0:55 | Otra venta: 1 Arepa pabellón + 1 Malta (5,00 $), paga con **billete de 10 $** → vuelto **3 $ + el resto en Bs** (se calcula solo) | "El vuelto puede ser mixto: escribo 3 $ y la app calcula lo que falta en bolívares." |
+| 6 | 1:15 | Activo **"Simular sin internet"** | "Ahora se fue el internet, como pasa en cualquier feria." |
+| 7 | 1:20 | Vendo 2 Tequeños sin conexión; se ve en la **cola de pendientes** y el stock baja | "Sigo vendiendo. La venta queda guardada en el teléfono y el stock baja aquí mismo." |
+| 8 | 1:40 | Desactivo el interruptor → **sincroniza** → la venta pasa a "creada" | "Volvió la conexión y se subió sola. Si llega dos veces, se guarda una sola: cada venta tiene su propio id." |
+| 9 | 1:55 | Muestro el **QR** del stand y lo abro en el móvil (`/c/st-arepas`) | "El comprador escanea y ve el catálogo con precios en $ y Bs." |
+| 10 | 2:00 | Entro como `admin` → **reporte general** | "Y la organizadora ve el total del día por stand, por método de pago, el efectivo en caja y las ventas hechas sin internet." |
 
-**Guion paso a paso** (lo que hago y lo que digo):
+**Momento wow:** paso 8 — cortar, vender y sincronizar sin duplicar.
 
-| # | Acción en pantalla | Lo que digo |
-|---|---|---|
-| 1 | Abro la app | "Esta es [nombre]. Soy [usuario tipo] y necesito…" |
-| 2 | _____ | _____ |
-| 3 | _____ | _____ |
-| 4 | Resultado final / "momento wow" | "Y en [N] segundos, [resultado]." |
-
-**Antes de salir a presentar:**
-- [ ] Abrir `https://_____.onrender.com/api/health` 2–3 min antes (despertar el backend).
-- [ ] Pestañas ya abiertas en el orden del guion; zoom del navegador al 125–150 %.
-- [ ] Datos de ejemplo cargados (nada de "test", "asdf" ni "lorem ipsum").
-- [ ] Notificaciones del PC desactivadas y modo "No molestar" activado.
-- [ ] **Plan B:** video de la demo grabado (1–2 min) y capturas en `/docs`,
-      por si falla el Wi-Fi o el deploy.
-
-## 4. Equipo
+## 4. Equipo y cierre (10 s)
 
 | Persona | Rol | Qué construyó |
 |---|---|---|
-| Diego | Frontend | _____ |
-| José Javier | Backend + capitán | _____ |
-| Charlin | Integración, deploy y presentación | _____ |
+| Diego | Frontend | Caja, cobro mixto, modo sin internet, reportes |
+| José Javier | Backend + capitán | API en FastAPI, tasa BCV, ventas idempotentes, sincronización |
+| Charlin | Integración, deploy y presentación | Contrato, deploy, catálogo público por QR, demo |
 
-**Siguiente paso** (qué haríamos con más tiempo, en una frase): _____
-
-**Cierre** (repetir la frase de la solución + agradecer):
-> _"[Nombre] hace que [quién] [beneficio]. Gracias."_
+> "Caja de feria hace que cada emprendedor cobre en cualquier moneda, con o sin
+> internet, sin perder una venta. Gracias."
 
 ---
 
@@ -75,15 +62,10 @@ URL pública: `https://_____.vercel.app` (ver `docs/deploy.md`)
 
 | Pregunta | Respuesta corta |
 |---|---|
-| ¿Quién lo pagaría o usaría? | _____ |
-| ¿Qué es lo más difícil técnicamente? | _____ |
-| ¿Qué no funciona todavía? | (honestidad: qué falta y cómo lo resolveríais) |
-| ¿En qué os diferenciáis de [alternativa]? | _____ |
-| ¿Cómo escalaría? | _____ |
-
-## Checklist final (15 min antes)
-
-- [ ] Ensayo completo cronometrado al menos 2 veces.
-- [ ] Demo probada en la URL pública, no en local.
-- [ ] Diapositivas exportadas a PDF y en un USB o en la nube.
-- [ ] Cargador del portátil y adaptador HDMI/USB-C.
+| ¿Quién lo usaría? | Organizadores de ferias y bazares, y cada emprendedor desde su teléfono, sin comprar un punto de venta. |
+| ¿Qué es lo más difícil técnicamente? | No duplicar ventas al sincronizar y no vender dos veces el último producto entre dos teléfonos sin internet. |
+| ¿Cómo evitan duplicados? | Cada venta lleva un UUID creado en el dispositivo; el backend es idempotente por ese id (`ya_existia`). |
+| ¿Y si dos teléfonos venden el último sin internet? | Al sincronizar, el backend procesa por hora de venta: la primera se crea y la segunda sale `rechazada` (`SIN_STOCK`) y se le muestra al vendedor. |
+| ¿Qué pasa si cambia la tasa? | Cada venta guarda la tasa con la que se cobró; el reporte de hoy no cambia mañana. |
+| ¿Y si cambian los métodos de pago? | Vienen de `GET /config`, no están fijos en el código. |
+| ¿Qué no funciona todavía? | (decir con honestidad lo que falte el día de la demo) |
