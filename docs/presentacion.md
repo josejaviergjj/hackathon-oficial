@@ -91,7 +91,7 @@ Hacerla **antes** de la demo, en la URL pública. El producto preparado para est
 
 | Resultado | Fecha / hora | Quién probó | Notas |
 |---|---|---|---|
-| ☐ OK ☐ Falla | | | |
+| ☑ OK ☐ Falla | 2026-12-11 13:07 | Charlin (con su asistente) | Dos dispositivos (dos orígenes, cada uno con su cola). Los dos vendieron la torta sin internet y la vieron Agotado. A sincronizó: creada. B sincronizó: rechazada con aviso «otro dispositivo vendió el último». Reenviar la de A: ya_existia. Después se anuló la venta de prueba y la torta volvió a stock 1. |
 
 > Después de la prueba la torta queda sin stock: para la demo, subirle el stock
 > (PATCH del producto) o reiniciar los datos del backend.
