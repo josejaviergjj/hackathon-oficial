@@ -6,21 +6,30 @@ ahora: así el reporte de la mañana no cambia si la tasa sube por la tarde.
 
 Efectivo en caja = efectivo recibido − vuelto entregado, por moneda. Es lo que
 debería haber en el cajón al cerrar.
+
+`porMoneda` dice, para cada moneda (USD, BS, EUR, COP…), cuánto se cobró, cuánto
+vuelto salió y cuánto quedó, y su valor en $ con las tasas congeladas de cada
+venta: así el organizador ve en qué monedas está el dinero del día.
 """
 
 from datetime import datetime
 
 from app.core.config import ZONA
 from app.core.deps import Usuario, exigir_acceso_al_stand
-from app.core.dinero import r2
+from app.core.dinero import a_usd, r2
 from app.db.almacen import almacen
 from app.modules.caja.service import sesion_del_dia
 from app.modules.catalogo.service import stock_bajo
-from app.modules.config.service import metodo as buscar_metodo
+from app.modules.monedas.service import todos_los_metodos
 from app.modules.stands.service import obtener as obtener_stand
 from app.modules.ventas.service import dia_de
 
-MONEDAS = ("USD", "BS")
+BASE = ("USD", "BS")
+
+
+def _tasas(venta: dict) -> dict:
+    """Las tasas congeladas de la venta (las viejas solo tenían la del bolívar)."""
+    return venta.get("tasas") or {"USD": 1.0, "BS": venta["tasa"]}
 
 
 def hoy() -> str:
@@ -28,9 +37,17 @@ def hoy() -> str:
 
 
 def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> dict:
+    with almacen.leer() as db:
+        metodos = todos_los_metodos(db)
     por_metodo: dict[tuple[str, str], float] = {}
-    vuelto = {m: 0.0 for m in MONEDAS}
-    efectivo = {m: 0.0 for m in MONEDAS}
+    vuelto = {m: 0.0 for m in BASE}
+    efectivo = {m: 0.0 for m in BASE}
+    monedas: dict[str, dict] = {}
+
+    def moneda(codigo: str) -> dict:
+        vuelto.setdefault(codigo, 0.0)
+        efectivo.setdefault(codigo, 0.0)
+        return monedas.setdefault(codigo, {"moneda": codigo, "cobrado": 0.0, "vuelto": 0.0, "netoUsd": 0.0})
     productos: dict[str, dict] = {}
     alertas = []
 
@@ -38,10 +55,16 @@ def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> d
         for pago in venta["pagos"]:
             clave = (pago["metodo"], pago["moneda"])
             por_metodo[clave] = por_metodo.get(clave, 0) + pago["monto"]
-            metodo = buscar_metodo(pago["metodo"])
+            m = moneda(pago["moneda"])
+            m["cobrado"] += pago["monto"]
+            m["netoUsd"] += a_usd(pago["monto"], pago["moneda"], _tasas(venta))
+            metodo = metodos.get(pago["metodo"])
             if metodo and metodo["daVuelto"]:
                 efectivo[pago["moneda"]] += pago["monto"]
         for parte in venta["vuelto"]:
+            m = moneda(parte["moneda"])
+            m["vuelto"] += parte["monto"]
+            m["netoUsd"] -= a_usd(parte["monto"], parte["moneda"], _tasas(venta))
             vuelto[parte["moneda"]] += parte["monto"]
             efectivo[parte["moneda"]] -= parte["monto"]
         for linea in venta["lineas"]:
@@ -66,7 +89,11 @@ def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> d
         "cantidadVentas": len(ventas),
         "totalUsd": r2(sum(v["totalUsd"] for v in ventas)),
         "totalBs": r2(sum(v["totalBs"] for v in ventas)),
-        "porMetodo": [{"metodo": m, "moneda": mon, "monto": r2(monto)} for (m, mon), monto in sorted(por_metodo.items())],
+        "porMetodo": [{"metodo": m, "nombre": metodos.get(m, {}).get("nombre", m), "moneda": mon, "monto": r2(monto)}
+                      for (m, mon), monto in sorted(por_metodo.items())],
+        "porMoneda": sorted(({"moneda": m["moneda"], "cobrado": r2(m["cobrado"]), "vuelto": r2(m["vuelto"]),
+                              "neto": r2(m["cobrado"] - m["vuelto"]), "netoUsd": r2(m["netoUsd"])}
+                             for m in monedas.values()), key=lambda m: -m["netoUsd"]),
         "vueltoEntregado": {m: r2(x) for m, x in vuelto.items()},
         "efectivoEnCaja": {m: r2(x) for m, x in efectivo.items()},
         "productos": sorted(({**p, "totalUsd": r2(p["totalUsd"])} for p in productos.values()),
