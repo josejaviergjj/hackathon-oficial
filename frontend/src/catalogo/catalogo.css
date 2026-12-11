@@ -416,3 +416,8 @@ a.cw__chip:hover {
   color: inherit;
   border-color: currentColor;
 }
+
+.cw-boton--whatsapp {
+  background: #25d366;
+  color: #0b3d1e;
+}

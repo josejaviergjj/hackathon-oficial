@@ -127,7 +127,9 @@ export default function CatalogoPublico({ standId }: { standId: string }) {
       </main>
 
       <Carrito standId={stand.id} productos={productos} tasa={tasa} monedas={monedas}
-        cantidades={cantidades} setCantidades={setCantidades} />
+        cantidades={cantidades} setCantidades={setCantidades}
+        whatsapp={p?.pedidosPorWhatsapp && p.whatsapp ? p.whatsapp : null}
+        nombreStand={p?.titulo ?? stand.nombre} />
     </div>
   )
 }

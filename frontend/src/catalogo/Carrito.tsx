@@ -25,8 +25,11 @@ export function Carrito(props: {
   monedas: Moneda[]
   cantidades: Cantidades
   setCantidades: (c: Cantidades) => void
+  /** Número de WhatsApp del stand si acepta pedidos por ahí; si no, null. */
+  whatsapp: string | null
+  nombreStand: string
 }) {
-  const { standId, productos, tasa, monedas, cantidades, setCantidades } = props
+  const { standId, productos, tasa, monedas, cantidades, setCantidades, whatsapp, nombreStand } = props
   const [abierto, setAbierto] = useState(false)
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
@@ -94,6 +97,20 @@ export function Carrito(props: {
     }
   }
 
+  function pedirPorWhatsapp() {
+    if (!whatsapp) return
+    const texto = [
+      `¡Hola ${nombreStand}! Quiero pedir:`,
+      ...lineas.map((l) => `• ${l.cantidad} × ${l.producto.nombre} (${precio(l.producto.precioUsd * l.cantidad)})`),
+      `Total: ${precio(totalUsd)}`,
+      nombre.trim() ? `A nombre de: ${nombre.trim()}` : '',
+      nota.trim() ? `Nota: ${nota.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+    window.open(`https://wa.me/${whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener')
+  }
+
   function nuevoPedido() {
     localStorage.removeItem(claveGuardado(standId))
     setPedido(null)
@@ -159,6 +176,12 @@ export function Carrito(props: {
               <button type="button" className="cw-boton cw-boton--suave" onClick={() => setAbierto(false)}>
                 Seguir viendo
               </button>
+              {whatsapp && (
+                <button type="button" className="cw-boton cw-boton--whatsapp" disabled={lineas.length === 0}
+                  onClick={pedirPorWhatsapp}>
+                  Pedir por WhatsApp
+                </button>
+              )}
               <button type="button" className="cw-boton" disabled={enviando || lineas.length === 0} onClick={enviar}>
                 {enviando ? 'Enviando…' : 'Enviar pedido al stand'}
               </button>
