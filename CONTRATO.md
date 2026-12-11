@@ -618,3 +618,30 @@ interface DatosRecibo {
 ```
 Una venta que aún está en la cola (sin internet) no tiene recibo en el servidor: el front lo arma
 con los mismos bloques desde `recibo.ts` y marca "Pendiente de subir".
+
+## Página principal de la feria (todas las tiendas)
+
+Para quien no quiere ir stand por stand buscando el QR: una página pública (ruta del front
+sugerida: `/` para visitantes o `/feria`) con todos los stands publicados, buscador de productos de
+toda la feria y UN carrito con cosas de varias tiendas. Al confirmar, el backend crea un pedido por
+stand (todos o ninguno) y cada caja lo ve en Pedidos como los del QR (`origen: "feria"`).
+
+- `GET /api/publico/feria` (sin login) →
+```json
+{
+  "feria": { "nombre": "Feria de Emprendedores", "eslogan": "…", "descripcion": null, "lugar": null, "horario": null, "logo": null, "color": "#C2410C" },
+  "tasa": 939.32,
+  "stands": [ { "id": "st-arepas", "nombre": "Arepas Doña Carmen", "emprendedor": "Carmen Rivas", "eslogan": "…",
+      "descripcion": null, "logo": null, "portada": null, "iniciales": "AD", "color": "#DC2626", "tema": "sabor",
+      "whatsapp": "584141234567", "redes": {}, "cajaAbierta": true, "cantidadProductos": 4, "desdeUsd": 1.0,
+      "destacados": [ /* hasta 3 productos como en el catálogo */ ], "catalogo": "/c/st-arepas" } ],
+  "productos": [ { "id": "p-reina", "standId": "st-arepas", "stand": "Arepas Doña Carmen", "nombre": "…",
+      "precioUsd": 3.5, "precioBs": 3287.63, "disponible": true, "destacado": true, "descripcion": "…" } ]
+}
+```
+  Los stands vienen ordenados: primero los que tienen la caja abierta y más productos.
+- `POST /api/publico/feria/pedidos` (sin login) Body `{ "cliente": { "nombre": "Ana", "telefono": "0414…" }, "items": [ { "productoId": "p-reina", "cantidad": 2 }, { "productoId": "p-guayoyo", "cantidad": 1 } ], "nota": "…" }`
+  → 201 `{ "grupo": "fer-…", "pedidos": (Pedido & { "stand": string })[], "totalUsd": 11.5, "totalBs": … }`
+  · 409 `SIN_STOCK` · 400 `PRODUCTO_INVALIDO` · 404 `CATALOGO_NO_PUBLICADO` (si falla uno, no se crea ninguno).
+  Cada pedido se sigue con `GET /api/publico/pedidos/:id` (guardar los ids en el teléfono).
+- `GET /api/feria` y `PATCH /api/feria` 🔒 (organizador): nombre, eslogan, descripcion, lugar, horario, logo, color.
