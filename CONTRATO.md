@@ -4,7 +4,7 @@ Fuente de verdad de la API. El frontend programa contra esto (con datos falsos
 mientras el backend no esté listo) y el backend lo implementa tal cual.
 Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
 
-- URL base en local: `http://localhost:3001/api` · publicada: `https://hackathon-backend-ln8b.onrender.com/api`
+- URL base en local: `http://localhost:3001/api` · publicada: **`https://184.174.38.224.sslip.io/api`** (VPS: no se duerme y no pierde datos al publicar) · respaldo: `https://hackathon-backend-ln8b.onrender.com/api`
 - Formato: JSON. Errores siempre `{ "error": "mensaje legible", "codigo": "CODIGO" }` con su código HTTP.
 - Rutas con 🔒 piden cabecera `Authorization: Bearer <token>`.
 - Fechas en ISO-8601. Días como `YYYY-MM-DD` (hora de Venezuela).

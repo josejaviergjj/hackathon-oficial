@@ -29,7 +29,8 @@ Se guardan en `backend/datos.json` (no se sube a git). Para empezar de cero,
 borrar ese archivo y reiniciar: se recrean los datos de prueba.
 
 ## Deploy en Render
-Publicado en https://hackathon-backend-ln8b.onrender.com/api (se publica solo con cada push a main).
+Publicado en el VPS: https://184.174.38.224.sslip.io/api. Revisa GitHub cada minuto y, si cambió `backend/`, se reinicia solo; los datos quedan en disco y no se borran. Servicio `feria-backend` (puerto 3101 detrás de nginx con HTTPS), actualizador `feria-actualizar.timer`, datos en `/opt/feria-datos/datos.json`.
+Respaldo: https://hackathon-backend-ln8b.onrender.com/api (Render; se publica con cada push, pero ahí sí se borran los datos).
 El servicio se creó como Node y Render no deja cambiarle el lenguaje, pero su
 máquina trae Python, así que se usa así:
 - Root Directory: `backend`
