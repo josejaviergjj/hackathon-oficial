@@ -1,26 +1,43 @@
-# Deploy: Vercel (frontend) + Render (backend)
+# Deploy: VPS (app completa) + Vercel y Render de respaldo
 
 Responsable: integrador (Charlin, `charlincharlin`).
 Objetivo: que el jurado pueda abrir una URL pública con el proyecto funcionando.
 
-| Parte | Servicio | Carpeta del repo | URL final |
-|---|---|---|---|
-| Frontend | Vercel (cuenta de José Javier, proyecto `hackathon-oficial`) | `frontend/` | **https://hackathon-oficial.vercel.app** |
-| Backend | Render (cuenta de José Javier) | `backend/` | **https://hackathon-backend-ln8b.onrender.com/api** |
+## URL de la demo: https://184.174.38.224.sslip.io
 
-> **Estado actual (todo automático):** el repo es público y los dos servicios
-> están conectados a GitHub. **Cada push a `main`**, de cualquiera de los tres,
-> vuelve a publicar el frontend (Vercel) y el backend (Render). No hay que
-> hacer nada a mano. Para ver si un deploy fue bien: en GitHub, el check
-> "Vercel" del commit, o `gh api repos/josejaviergjj/hackathon-oficial/commits/<sha>/status`.
+| Parte | Dónde | Carpeta del repo | URL |
+|---|---|---|---|
+| **App completa (demo)** | VPS de José Javier (nginx + HTTPS) | `frontend/` + `backend/` | **https://184.174.38.224.sslip.io** |
+| **API (demo)** | el mismo VPS | `backend/` | **https://184.174.38.224.sslip.io/api** |
+| Frontend de respaldo | Vercel (cuenta de José Javier, proyecto `hackathon-oficial`) | `frontend/` | https://hackathon-oficial.vercel.app |
+| Backend de respaldo | Render (cuenta de José Javier) | `backend/` | https://hackathon-backend-ln8b.onrender.com/api |
+
+Enlaces útiles en el VPS: caja y login en `/entrar`, página de la feria en `/feria`,
+catálogo de un stand por QR en `/c/<standId>` (p. ej. `/c/st-gurumis`),
+pasaporte en `/pasaporte`, documentación de la API en `/docs`.
+
+> **Estado actual (todo automático):**
+> - **VPS:** cada minuto revisa `main`. Si cambió `backend/`, reinicia la API
+>   **sin perder datos** (quedan en disco, `/opt/feria-datos/datos.json`); si
+>   cambió `frontend/`, recompila la app. Un push tarda ~1 min en verse. No se
+>   duerme (no hay espera de 30-60 s como en Render).
+> - **Vercel y Render** siguen publicándose con cada push, pero son **respaldo**
+>   y tienen **sus propios datos** (en Render se borran con cada push del
+>   backend). Para ver si el deploy de Vercel fue bien: el check "Vercel" del
+>   commit, o `gh api repos/josejaviergjj/hackathon-oficial/commits/<sha>/status`.
+> - Comprobar que todo vive: https://184.174.38.224.sslip.io/api/health →
+>   `{"ok":true,"datos":{...}}`.
 >
-> Variables configuradas: en Vercel `VITE_API_URL` = URL del backend de arriba;
-> en Render `CORS_ORIGIN` = `*`.
+> **En la demo usar siempre https://184.174.38.224.sslip.io.** Si el VPS cae:
+> 1. https://hackathon-oficial.vercel.app (Vercel + Render; abrir antes
+>    `/api/health` de Render para despertarlo y pulsar **Cargar demo**).
+> 2. Respaldo local: backend `uvicorn app.main:app --port 3001` y frontend con
+>    `VITE_API_URL=http://localhost:3001/api`, más el hotspot del teléfono.
+> 3. Último recurso: el proyecto `hackathon-frontend` en la cuenta de Vercel de
+>    Charlin (https://hackathon-frontend-azure-delta.vercel.app), que **no** se
+>    actualiza solo: `npx vercel --prod` desde la raíz del repo en su PC.
 >
-> **Respaldo:** en la cuenta de Vercel de Charlin queda el proyecto
-> `hackathon-frontend` (https://hackathon-frontend-azure-delta.vercel.app), que
-> **no** se actualiza solo. Solo para emergencias: `npx vercel --prod` desde la
-> raíz del repo en el PC de Charlin. **En la demo usar siempre la URL de arriba.**
+> Las secciones de abajo son el registro de cómo se montó Vercel + Render.
 
 ---
 

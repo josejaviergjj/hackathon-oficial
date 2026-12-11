@@ -2,8 +2,9 @@
 
 Proyecto del equipo para la Hello World; Cup 2026 (UNET).
 
-- Demo (frontend): https://hackathon-oficial.vercel.app
-- API (backend): https://hackathon-backend-ln8b.onrender.com/api
+- Demo (app completa): https://184.174.38.224.sslip.io
+- API (backend): https://184.174.38.224.sslip.io/api
+- Respaldo: https://hackathon-oficial.vercel.app (Vercel) y https://hackathon-backend-ln8b.onrender.com/api (Render)
 
 ## Equipo
 | Persona | Rol |
