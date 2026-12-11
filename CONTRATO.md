@@ -19,17 +19,22 @@ Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
   lista = `producto.precios[listaId]` si existe, si no `precioUsd`. En la caja se elige la
   lista antes de cobrar y la venta manda `listaId`.
 - **Cada venta congela la tasa** con la que se cobró: si mañana cambia, la venta de hoy no cambia.
+- **Varias monedas:** además de USD y BS, el organizador puede crear otras (EUR, COP, USDT…),
+  cada una con `porUsd` = cuántas unidades vale 1 $. Un monto pasa a USD dividiendo entre su
+  `porUsd`. La venta congela `tasas` de todas sus monedas. Ver "Monedas y métodos de pago".
 - Redondeo: USD y Bs a 2 decimales. Tolerancia al comparar: 0,01 USD.
 - **Cuenta que siempre debe cerrar:**
   `Σ pagos (en USD) − Σ vuelto (en USD) = totalUsd` (± 0,01)
-  donde un monto en Bs pasa a USD dividiendo entre la tasa de la venta.
+  donde un monto en Bs pasa a USD dividiendo entre la tasa de la venta (y uno en otra
+  moneda, dividiendo entre `venta.tasas[moneda]`).
 - **Vuelto mixto:** el vuelto puede darse en USD, en Bs o en las dos. En la pantalla
   el cajero escribe todas las partes menos la última, y la última se calcula sola
   como lo que falta. Ejemplo con tasa 50: total 7,50 $, paga con un billete de 10 $
   → sobran 2,50 $ → da 2 $ + 25,00 Bs.
 - **Solo da vuelto el efectivo** (USD o Bs). El pago móvil no da vuelto.
-- **Métodos de pago:** vienen de `GET /config` (no los fijes en el código: así se
-  pueden añadir más si cambian las reglas).
+- **Métodos de pago:** vienen de `GET /config?standId=` (no los fijes en el código). El
+  organizador crea más (Euros, Zelle, Punto de venta…) y cada stand puede tener los suyos.
+  Los tres de fábrica:
 
 | metodo | moneda | da vuelto | pide referencia |
 |---|---|---|---|
@@ -67,7 +72,7 @@ Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
 
 ```ts
 type Rol = "organizador" | "emprendedor";
-type Moneda = "USD" | "BS";
+type Moneda = string;  // "USD", "BS" o cualquier código creado por el organizador ("EUR", "COP"…)
 
 interface Usuario { id: string; nombre: string; usuario: string; rol: Rol; standId: string | null }
 interface Stand { id: string; nombre: string; emprendedor: string }
@@ -86,7 +91,8 @@ interface VentaNueva {
   id: string;            // UUID creado en el dispositivo
   standId: string;
   hechaEn: string;       // hora del dispositivo al vender
-  tasa: number;          // tasa con la que se cobró
+  tasa: number;          // Bs por 1 $ con la que se cobró
+  tasas?: Record<string, number>; // unidades por 1 $ de cada moneda con que se cobró (de GET /config); si falta, las del servidor
   listaId?: string;      // lista de precios usada (por defecto "base")
   items: ItemVenta[];
   pagos: Pago[];
@@ -117,11 +123,15 @@ interface Venta extends Omit<VentaNueva, "items"> {
 ### GET /api/health
 Respuesta 200: `{ "ok": true }`
 
-### GET /api/config
-Lo que puede cambiar sin tocar el código.
+### GET /api/config?standId=
+Lo que puede cambiar sin tocar el código. `monedas` sigue siendo la lista de códigos
+activos; el detalle (símbolo y tasa) está en `monedasDetalle` y `tasas`. Con `standId`
+también salen los métodos propios de ese stand.
 ```json
 {
-  "monedas": ["USD", "BS"],
+  "monedas": ["USD", "BS", "EUR"],
+  "monedasDetalle": [ { "codigo": "EUR", "nombre": "Euro", "simbolo": "€", "porUsd": 0.92, "enBs": 1021.0, "decimales": 2, "activa": true, "base": false } ],
+  "tasas": { "USD": 1, "BS": 939.32, "EUR": 0.92 },
   "metodosPago": [
     { "id": "efectivo_bs", "nombre": "Efectivo Bs", "moneda": "BS", "daVuelto": true, "pideReferencia": false },
     { "id": "divisas", "nombre": "Divisas ($)", "moneda": "USD", "daVuelto": true, "pideReferencia": false },
@@ -182,7 +192,8 @@ Body con cualquiera de: `nombre`, `precioUsd`, `stock`, `emoji`, `precios`
 ### POST /api/ventas 🔒
 Body: `VentaNueva`. **Idempotente por `id`.**
 - 201: `Venta` (creada) · 200: `Venta` (ese id ya existía, no se duplica)
-- 409 `SIN_STOCK` · 409 `PAGO_MOVIL_REPETIDO` (esa referencia ya se usó) ·
+- 409 `SIN_STOCK` · 409 `PAGO_MOVIL_REPETIDO` (esa referencia ya se usó, en cualquier
+  método que pida referencia) · 400 `METODO_INVALIDO` / `MONEDA_INVALIDA` ·
   400 `PAGO_NO_CUADRA` (la cuenta de pagos − vuelto no da el total) · 400 `VUELTO_INVALIDO`
 - El stock baja en la misma operación.
 
@@ -212,7 +223,8 @@ Reporte del día de un stand (si no hay fecha, hoy).
 {
   "standId": "st-arepas", "nombre": "Arepas Doña Carmen", "fecha": "2026-12-11",
   "cantidadVentas": 12, "totalUsd": 48.5, "totalBs": 2546.25,
-  "porMetodo": [ { "metodo": "divisas", "moneda": "USD", "monto": 30 }, { "metodo": "pago_movil", "moneda": "BS", "monto": 900 } ],
+  "porMetodo": [ { "metodo": "divisas", "nombre": "Divisas ($)", "moneda": "USD", "monto": 30 }, { "metodo": "pago_movil", "nombre": "Pago móvil", "moneda": "BS", "monto": 900 } ],
+  "porMoneda": [ { "moneda": "USD", "cobrado": 30, "vuelto": 4, "neto": 26, "netoUsd": 26 }, { "moneda": "EUR", "cobrado": 5, "vuelto": 0, "neto": 5, "netoUsd": 5.43 } ],
   "vueltoEntregado": { "USD": 4, "BS": 150 },
   "efectivoEnCaja": { "USD": 26, "BS": 400 },
   "productos": [ { "productoId": "p1", "nombre": "Arepa reina", "cantidad": 8, "totalUsd": 28 } ],
@@ -305,7 +317,8 @@ botón se muestra deshabilitado con "Necesita internet".
 interface SesionCaja {
   id: string; standId: string;
   abiertaEn: string; abiertaPor: string;
-  fondo: { USD: number; BS: number };          // efectivo con el que se abrió (para dar vuelto)
+  monedas: string[];                            // monedas del cajón: USD, BS y las de métodos en efectivo (EUR, COP…)
+  fondo: Record<string, number>;                // por moneda (antes solo { USD, BS }; sigue valiendo)
   esperado: { USD: number; BS: number };       // fondo + efectivo cobrado − vuelto dado (al momento)
   cantidadVentas: number;
   cerradaEn: string | null;
@@ -536,3 +549,37 @@ vuelve a arrancar con la semilla. Tres defensas:
 suben igual**; antes tumbaba el lote entero con 400.
 
 **Regla para la demo:** ningún push a `backend/` en los 20 min antes de presentar (cada push redespliega).
+
+## Monedas y métodos de pago (configurables)
+
+Lo pide la feria de frontera: cobrar en euros, pesos o USDT y dar vuelto combinando
+monedas. Todo sigue llevándose en USD; cada moneda tiene `porUsd` (unidades por 1 $).
+USD (1) y BS (la tasa del BCV de `/api/tasa`) son la base: no se desactivan.
+
+```ts
+interface Moneda { codigo: string; nombre: string; simbolo: string; porUsd: number; enBs: number;
+  decimales: number; activa: boolean; base: boolean }
+interface MetodoPago { id: string; nombre: string; moneda: string; daVuelto: boolean;  // daVuelto = es efectivo
+  pideReferencia: boolean; activo: boolean; standId: string | null }                   // null = para todos los stands
+```
+
+- `GET /api/monedas?activas=true` (sin login) → `Moneda[]`
+- `POST /api/monedas` 🔒 (organizador) `{ "codigo": "EUR", "nombre": "Euro", "simbolo": "€", "porUsd": 0.92 }`
+  (o `"enBs": 1020` en vez de `porUsd`) → 201 · 409 `MONEDA_REPETIDA` · 400 `MONEDA_INVALIDA`
+- `PUT /api/monedas/:codigo` 🔒 (organizador) cambia nombre, símbolo, `porUsd`/`enBs`, `activa`
+  → 409 `MONEDA_BASE` si se intenta desactivar USD/BS o cambiar la tasa del bolívar (eso va en `/api/tasa`).
+- `GET /api/metodos-pago?standId=&inactivos=true` 🔒 → `MetodoPago[]` (generales + los del stand)
+- `POST /api/metodos-pago` 🔒 `{ "nombre": "Zelle", "moneda": "USD", "daVuelto": false, "pideReferencia": true, "standId": null }`
+  → 201. El organizador crea generales (`standId: null`) o de un stand; el emprendedor solo para el suyo.
+- `PUT /api/metodos-pago/:id` 🔒 cambia nombre, `daVuelto`, `pideReferencia`, `activo`. No se borran
+  (hay ventas que los nombran): se desactivan. La moneda no se cambia (409): se crea otro método.
+
+**En la venta:** `pagos[].moneda` y `vuelto[].moneda` pueden ser cualquier moneda activa; el método
+debe cobrar en esa moneda. Manda `tasas` (las de `GET /config`) para que la venta congele las que
+usó la caja; sin internet se aceptan también métodos o monedas que se desactivaron mientras tanto.
+Ejemplo: total 2,50 $, paga 5 € (`porUsd` 0,92 → 5,43 $), vuelto 2 $ + 3.739,13 COP (`porUsd` 4000).
+
+**Caja:** `fondo` y `contado` aceptan cualquier moneda (`{ "USD": 10, "BS": 2000, "COP": 20000 }`).
+La sesión trae `monedas` y `esperado`/`diferencia` en cada una.
+**Reportes:** `porMoneda` (cobrado, vuelto, neto y su valor en $ con las tasas congeladas) y
+`vueltoEntregado`/`efectivoEnCaja` con todas las monedas que tuvieron movimiento.
