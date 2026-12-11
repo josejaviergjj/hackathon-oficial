@@ -6,6 +6,9 @@ hay en el cajón. Lo esperado es:
 
     esperado = fondo + efectivo cobrado − vuelto entregado     (por moneda)
 
+Las monedas del cajón son las de los métodos en efectivo activos (USD, BS, y
+las que el organizador añada: EUR, COP…) más cualquiera que ya tenga movimiento.
+
 y la diferencia (contado − esperado) dice si falta o sobra dinero. Es el número
 que el organizador quiere ver al final del día.
 
@@ -22,24 +25,33 @@ from app.core.dinero import r2
 from app.core.errores import ErrorDeNegocio
 from app.core.ids import nuevo_id
 from app.db.almacen import almacen
-from app.modules.config.service import metodo as buscar_metodo
+from app.modules.monedas.service import metodos_del_stand, todos_los_metodos
 from app.modules.stands.service import obtener as obtener_stand
 
-MONEDAS = ("USD", "BS")
+
+def monedas_del_cajon(db: dict, stand_id: str) -> list[str]:
+    """USD y BS siempre, más la moneda de cada método en efectivo que el stand puede usar."""
+    monedas = ["USD", "BS"]
+    for metodo in metodos_del_stand(db, stand_id):
+        if metodo["daVuelto"] and metodo["moneda"] not in monedas:
+            monedas.append(metodo["moneda"])
+    return monedas
 
 
-def efectivo_neto(ventas: list[dict]) -> dict:
+def efectivo_neto(ventas: list[dict], monedas: list[str] | None = None) -> dict:
     """Efectivo que entró menos vuelto que salió, por moneda (sin contar anuladas)."""
-    neto = {m: 0.0 for m in MONEDAS}
+    with almacen.leer() as db:
+        metodos = todos_los_metodos(db)
+    neto = {m: 0.0 for m in (monedas or ["USD", "BS"])}
     for venta in ventas:
         if venta.get("anulada"):
             continue
         for pago in venta["pagos"]:
-            metodo = buscar_metodo(pago["metodo"])
+            metodo = metodos.get(pago["metodo"])
             if metodo and metodo["daVuelto"]:
-                neto[pago["moneda"]] += pago["monto"]
+                neto[pago["moneda"]] = neto.get(pago["moneda"], 0.0) + pago["monto"]
         for parte in venta["vuelto"]:
-            neto[parte["moneda"]] -= parte["monto"]
+            neto[parte["moneda"]] = neto.get(parte["moneda"], 0.0) - parte["monto"]
     return neto
 
 
@@ -56,11 +68,19 @@ def _ventas_de_la_sesion(db: dict, sesion: dict) -> list[dict]:
 
 def _con_cuentas(db: dict, sesion: dict) -> dict:
     ventas = _ventas_de_la_sesion(db, sesion)
-    neto = efectivo_neto(ventas)
-    esperado = {m: r2(sesion["fondo"][m] + neto[m]) for m in MONEDAS}
-    resultado = {**sesion, "esperado": esperado, "cantidadVentas": len(ventas)}
+    monedas = monedas_del_cajon(db, sesion["standId"])
+    for extra in (*sesion["fondo"], *(sesion.get("contado") or {})):
+        if extra not in monedas:
+            monedas.append(extra)
+    neto = efectivo_neto(ventas, monedas)
+    monedas += [m for m in neto if m not in monedas]
+    fondo = {m: sesion["fondo"].get(m, 0.0) for m in monedas}
+    esperado = {m: r2(fondo[m] + neto.get(m, 0.0)) for m in monedas}
+    resultado = {**sesion, "fondo": fondo, "monedas": monedas, "esperado": esperado, "cantidadVentas": len(ventas)}
     if sesion.get("contado"):
-        resultado["diferencia"] = {m: r2(sesion["contado"][m] - esperado[m]) for m in MONEDAS}
+        contado = {m: sesion["contado"].get(m, 0.0) for m in monedas}
+        resultado["contado"] = contado
+        resultado["diferencia"] = {m: r2(contado[m] - esperado[m]) for m in monedas}
     return resultado
 
 
@@ -98,7 +118,7 @@ def abrir(usuario: Usuario, stand_id: str, fondo: dict) -> dict:
             raise ErrorDeNegocio("La caja ya está abierta. Ciérrala antes de abrir otra.", "CAJA_YA_ABIERTA", 409)
         sesion = {"id": nuevo_id("caja"), "standId": stand_id,
                   "abiertaEn": datetime.now(ZONA).isoformat(), "abiertaPor": usuario["id"],
-                  "fondo": {m: r2(fondo.get(m, 0)) for m in MONEDAS},
+                  "fondo": {m: r2(fondo.get(m, 0)) for m in {*monedas_del_cajon(db, stand_id), *fondo}},
                   "cerradaEn": None, "contado": None, "diferencia": None, "nota": None}
         db["cajas"][sesion["id"]] = sesion
         return _con_cuentas(db, sesion)
@@ -112,7 +132,7 @@ def cerrar(usuario: Usuario, stand_id: str, contado: dict, nota: str | None) -> 
         if not sesion:
             raise ErrorDeNegocio("No hay una caja abierta.", "CAJA_CERRADA", 409)
         sesion.update({"cerradaEn": datetime.now(ZONA).isoformat(),
-                       "contado": {m: r2(contado.get(m, 0)) for m in MONEDAS}, "nota": nota})
+                       "contado": {m: r2(x) for m, x in contado.items()}, "nota": nota})
         resultado = _con_cuentas(db, sesion)
         sesion["diferencia"] = resultado["diferencia"]
         return resultado

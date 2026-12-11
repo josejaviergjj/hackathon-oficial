@@ -14,9 +14,9 @@ def estado_de_la_caja(stand_id: str, usuario: Usuario = Depends(usuario_actual))
 
 @router.post("/abrir", status_code=201)
 def abrir_caja(stand_id: str, datos: AbrirIn, usuario: Usuario = Depends(usuario_actual)):
-    return service.abrir(usuario, stand_id, datos.fondo.model_dump())
+    return service.abrir(usuario, stand_id, datos.fondo)
 
 
 @router.post("/cerrar")
 def cerrar_caja(stand_id: str, datos: CerrarIn, usuario: Usuario = Depends(usuario_actual)):
-    return service.cerrar(usuario, stand_id, datos.contado.model_dump(), datos.nota)
+    return service.cerrar(usuario, stand_id, datos.contado, datos.nota)
