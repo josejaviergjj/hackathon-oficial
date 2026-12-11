@@ -4,6 +4,7 @@ import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
 import { MiCatalogo } from './catalogo'
 import { useLatido } from './latido'
+import { PanelPasaporte } from './pasaporteFeria'
 import { PanelSincronizacion } from './pantallas/Sincronizacion'
 import { Caja } from './pantallas/Caja'
 import { AvisoRechazadas, IndicadorConexion } from './pantallas/Conexion'
@@ -19,7 +20,7 @@ import { Turno } from './pantallas/Turno'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 
-type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'stands' | 'general'
+type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general'
 
 const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
   emprendedor: [
@@ -33,6 +34,7 @@ const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
   organizador: [
     { id: 'tasa', texto: '💱 Tasa' },
     { id: 'sync', texto: '📡 Sincronización' },
+    { id: 'pasaporte', texto: '🎟️ Pasaporte' },
     { id: 'stands', texto: '🏪 Stands' },
     { id: 'general', texto: '📊 Reporte general' },
   ],
@@ -167,6 +169,7 @@ function App() {
               />
             )}
             {actual === 'sync' && <PanelSincronizacion />}
+            {actual === 'pasaporte' && <PanelPasaporte />}
             {actual === 'stands' && <Stands onVerReporte={setStandVisto} />}
             {actual === 'general' && <ReporteGeneralVista config={config} onVerStand={setStandVisto} />}
           </>
