@@ -9,6 +9,9 @@ from app.core.config import CORS_ORIGIN
 from app.core.errores import registrar_manejadores
 from app.db.almacen import almacen
 from app.db.semilla import sembrar
+from app.modules.auth.router import router as auth_router
+from app.modules.config.router import router as config_router
+from app.modules.tasa.router import router as tasa_router
 
 
 @asynccontextmanager
@@ -34,5 +37,8 @@ api = APIRouter(prefix="/api")
 def health():
     return {"ok": True}
 
+
+for modulo in (config_router, auth_router, tasa_router):
+    api.include_router(modulo)
 
 app.include_router(api)
