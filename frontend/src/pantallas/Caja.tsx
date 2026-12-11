@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, useCallback, type CSSProperties } from 'react'
-import { ApiError, getListas, getProductos, getVentas, mensajeDeError } from '../api'
+import { useEffect, useMemo, useRef, useState, useCallback, type CSSProperties } from 'react'
+import { ApiError, getListas, getPedidos, getProductos, getVentas, mensajeDeError } from '../api'
+import { useCadaRato } from '../vivo'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { mensajeErrorVenta } from '../cobro'
 import { guardarCatalogo, useCola, vender } from '../cola'
@@ -70,6 +71,65 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     if (enLinea) cargar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [standId, enLinea])
+  // Stock en vivo: lo que venden las otras cajas del stand se ve aquí en ≤ 10 s (y al volver a la pestaña).
+  useCadaRato(cargar, 10_000)
+
+  // Si otra caja vendió lo que está en este carrito, se baja la cantidad o se quita, y se avisa.
+  useEffect(() => {
+    const avisos: string[] = []
+    const nuevo: Record<string, number> = {}
+    let cambio = false
+    for (const [id, cantidad] of Object.entries(carrito)) {
+      const p = productos.find((x) => x.id === id)
+      if (!p || cantidad <= p.stock) {
+        nuevo[id] = cantidad
+        continue
+      }
+      cambio = true
+      if (p.stock > 0) {
+        nuevo[id] = p.stock
+        avisos.push(`Otra caja vendió «${p.nombre}»: ahora quedan ${p.stock}, se bajó la cantidad.`)
+      } else avisos.push(`Otra caja vendió el último «${p.nombre}»: se quitó del carrito.`)
+    }
+    if (!cambio) return
+    setCarrito(nuevo)
+    setVentaId(null) // si estaba cobrando, que vuelva a revisar el total
+    setAviso({ tipo: 'error', texto: avisos.join(' ') })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productos])
+
+  // Si otra caja cobra o cancela el pedido que está abierto a la derecha (o en este carrito), se avisa.
+  const pedidosAntes = useRef(pedidos)
+  useEffect(() => {
+    const antes = pedidosAntes.current
+    pedidosAntes.current = pedidos
+    const sigue = (id: string) => pedidos.some((p) => p.id === id)
+    const vigilados = [abiertoId, pedido?.id].filter((id): id is string => !!id && !sigue(id) && antes.some((p) => p.id === id))
+    if (!vigilados.length) return
+    const id = vigilados[0]
+    const numero = antes.find((p) => p.id === id)?.numero ?? ''
+    if (abiertoId === id) setAbiertoId(null)
+    if (pedido?.id === id) {
+      setPedido(null)
+      setCarrito({})
+      setVentaId(null)
+    }
+    getPedidos(standId, ['cobrado', 'cancelado'])
+      .then((ps) => ps.find((p) => p.id === id)?.estado)
+      .catch(() => undefined)
+      .then((estado) =>
+        setAviso({
+          tipo: 'aviso',
+          texto:
+            estado === 'cancelado'
+              ? `Otra caja canceló el pedido ${numero}.`
+              : estado === 'cobrado'
+                ? `Lo cobró otra caja: el pedido ${numero} ya está cobrado.`
+                : `El pedido ${numero} ya no está abierto (lo atendió otra caja).`,
+        }),
+      )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidos])
 
   const items: ItemVenta[] = useMemo(
     () => Object.entries(carrito).map(([productoId, cantidad]) => ({ productoId, cantidad })),
