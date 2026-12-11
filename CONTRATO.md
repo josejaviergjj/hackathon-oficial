@@ -69,6 +69,12 @@ Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
 | `sugarbloom` | `1234` | emprendedor | `st-sugar-bloom` — Sugar Bloom: galletas y marquesas |
 | `amazonas` | `1234` | emprendedor | `st-amazonas` — Amazonas Shop: collares y pulseras |
 | `pescalo` | `1234` | emprendedor | `st-pescalo` — Pescalo: muñecos tejidos del mar |
+| `klia` | `1234` | emprendedor | `st-klia` — Klia Accesorios |
+| `dosis` | `1234` | emprendedor | `st-dosis` — Dosis.sc: accesorios |
+| `dulceroros` | `1234` | emprendedor | `st-mi-dulce-roros` — Mi Dulce Roros: dulces |
+| `asianmakeup` | `1234` | emprendedor | `st-asian-makeup` — Asian Makeup: maquillaje |
+| `ishtaradas` | `1234` | emprendedor | `st-ishtaradas` — Ishtaradas: accesorios |
+| `videogamers` | `1234` | emprendedor | `st-videogamers` — Videogamerstachira: pósters |
 
 Para la prueba del último producto: **"Última marquesa entera"** de Sugar Bloom (stock 1; la demo no
 la vende). Cada stand trae datos de cobro de ejemplo (pago móvil, transferencia, Zelle/Binance).
