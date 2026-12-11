@@ -27,7 +27,7 @@ def hoy() -> str:
     return datetime.now(ZONA).date().isoformat()
 
 
-def _resumen(ventas: list[dict], rechazadas: list[dict]) -> dict:
+def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> dict:
     por_metodo: dict[tuple[str, str], float] = {}
     vuelto = {m: 0.0 for m in MONEDAS}
     efectivo = {m: 0.0 for m in MONEDAS}
@@ -67,18 +67,21 @@ def _resumen(ventas: list[dict], rechazadas: list[dict]) -> dict:
         "productos": sorted(({**p, "totalUsd": r2(p["totalUsd"])} for p in productos.values()),
                             key=lambda p: -p["cantidad"]),
         "ventasSinConexion": sum(1 for v in ventas if v.get("sinConexion")),
+        "ventasAnuladas": anuladas,
         "alertas": alertas,
     }
 
 
-def _del_dia(fecha: str, stand_id: str | None = None) -> tuple[list[dict], list[dict]]:
+def _del_dia(fecha: str, stand_id: str | None = None) -> tuple[list[dict], list[dict], int]:
+    """Ventas válidas del día (sin anuladas), rechazadas al sincronizar y cuántas se anularon."""
     with almacen.leer() as db:
         ventas = [v for v in db["ventas"].values() if dia_de(v) == fecha]
         rechazadas = [r for r in db["rechazadas"].values() if r["recibidaEn"][:10] == fecha]
     if stand_id:
         ventas = [v for v in ventas if v["standId"] == stand_id]
         rechazadas = [r for r in rechazadas if r["standId"] == stand_id]
-    return ventas, rechazadas
+    validas = [v for v in ventas if not v.get("anulada")]
+    return validas, rechazadas, len(ventas) - len(validas)
 
 
 def reporte_stand(usuario: Usuario, stand_id: str, fecha: str | None) -> dict:
@@ -94,7 +97,7 @@ def reporte_stand(usuario: Usuario, stand_id: str, fecha: str | None) -> dict:
 
 def reporte_general(fecha: str | None) -> dict:
     fecha = fecha or hoy()
-    ventas, rechazadas = _del_dia(fecha)
+    ventas, rechazadas, anuladas = _del_dia(fecha)
     with almacen.leer() as db:
         stands = sorted(db["stands"].values(), key=lambda s: s["nombre"])
         tasa = db["tasa"]["bsPorUsd"]
@@ -106,4 +109,4 @@ def reporte_general(fecha: str | None) -> dict:
                           "totalUsd": r2(sum(v["totalUsd"] for v in propias)),
                           "totalBs": r2(sum(v["totalBs"] for v in propias))})
     por_stand.sort(key=lambda s: -s["totalUsd"])
-    return {"fecha": fecha, "tasa": tasa, **_resumen(ventas, rechazadas), "stands": por_stand, "stockBajo": bajos}
+    return {"fecha": fecha, "tasa": tasa, **_resumen(ventas, rechazadas, anuladas), "stands": por_stand, "stockBajo": bajos}

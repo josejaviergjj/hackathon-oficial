@@ -171,9 +171,32 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
             "totalUsd": total_usd, "totalBs": a_bs(total_usd, tasa),
             "pagos": datos["pagos"], "vuelto": datos["vuelto"],
             "sinConexion": bool(datos.get("sinConexion")), "alertas": alertas,
+            "anulada": None, "pedidoId": datos.get("pedidoId"),
         }
         db["ventas"][venta["id"]] = venta
         return dict(venta), True
+
+
+def anular(usuario: Usuario, venta_id: str, motivo: str) -> dict:
+    """
+    Anula una venta y DEVUELVE el stock. Necesita internet (no va a la cola).
+
+    Si ya estaba anulada no hace nada: anular dos veces no repone dos veces.
+    La referencia del pago móvil NO se libera: un comprobante usado sigue usado.
+    """
+    with almacen.transaccion() as db:
+        venta = db["ventas"].get(venta_id)
+        if not venta:
+            raise ErrorDeNegocio("Esa venta no existe.", "NO_ENCONTRADO", 404)
+        exigir_acceso_al_stand(usuario, venta["standId"])
+        if venta.get("anulada"):
+            return dict(venta)
+        for linea in venta["lineas"]:
+            producto = db["productos"].get(linea["productoId"])
+            if producto:  # si el producto se borró, no hay a dónde devolverlo
+                producto["stock"] += linea["cantidad"]
+        venta["anulada"] = {"en": datetime.now(ZONA).isoformat(), "por": usuario["id"], "motivo": motivo.strip()}
+        return dict(venta)
 
 
 def listar(usuario: Usuario, stand_id: str | None, fecha: str | None) -> list[dict]:

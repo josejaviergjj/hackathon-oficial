@@ -32,3 +32,8 @@ class VentaNueva(BaseModel):
     pagos: list[Pago] = Field(min_length=1)
     vuelto: list[ParteVuelto] = Field(default_factory=list, max_length=3)
     sinConexion: bool = False
+    pedidoId: str | None = Field(default=None, description="Pedido del QR que se está cobrando")
+
+
+class AnularIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=200)
