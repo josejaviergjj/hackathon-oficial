@@ -1,77 +1,196 @@
-.catalogo {
-  max-width: 32rem;
+/* Catálogo público (/c/:standId). Los colores y letras vienen de tema.ts
+   como variables --cw-*, según el diseño que eligió el stand. */
+.cw {
+  min-height: 100vh;
+  background: var(--cw-fondo);
+  color: var(--cw-texto);
+  font-family: var(--cw-letra-texto);
+}
+
+.cw__portada {
+  display: block;
+  width: 100%;
+  max-height: 14rem;
+  object-fit: cover;
+}
+
+.cw__pagina {
+  max-width: 60rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  padding: 1.5rem 1rem 6rem;
 }
 
-.catalogo__cabecera h1 {
+.cw__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.cw__logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  font-size: 2.4rem;
+  border-radius: var(--cw-radio);
+  background: var(--cw-color);
+  overflow: hidden;
+}
+
+.cw__logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cw__titulo {
   margin: 0;
-  font-size: 1.6rem;
+  font-family: var(--cw-letra-titulos);
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  line-height: 1.1;
+  color: var(--cw-color);
 }
 
-.catalogo__tasa {
-  margin: 0.25rem 0 1.25rem;
-  color: var(--muted);
+.cw__eslogan {
+  margin: 0.25rem 0 0;
+  color: var(--cw-suave);
 }
 
-.catalogo__aviso {
-  padding: 1rem;
-  border-radius: 0.75rem;
-  background: var(--surface);
+.cw__descripcion {
+  margin: 1rem 0 0;
+}
+
+.cw__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.cw__chip {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--cw-linea);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--cw-suave);
+  text-decoration: none;
+}
+
+a.cw__chip:hover {
+  border-color: var(--cw-color);
+  color: var(--cw-color);
+}
+
+.cw__seccion {
+  margin: 1.75rem 0 0.75rem;
+  font-family: var(--cw-letra-titulos);
+  font-size: 1.4rem;
+}
+
+.cw__aviso {
+  margin-top: 2rem;
+  padding: 1.25rem;
+  border-radius: var(--cw-radio);
+  background: var(--cw-tarjeta);
+  border: 1px solid var(--cw-linea);
   text-align: center;
 }
 
-.catalogo__aviso--error {
-  color: var(--bad);
+.cw__aviso--error {
+  color: #dc2626;
 }
 
-.catalogo__lista {
+.cw__lista {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.6rem;
-}
-
-.producto {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--surface);
 }
 
-.producto__emoji {
-  font-size: 1.8rem;
+.cw__lista--cuadricula {
+  grid-template-columns: repeat(auto-fill, minmax(var(--cw-min-tarjeta), 1fr));
 }
 
-.producto__nombre {
-  font-weight: 600;
-}
-
-.producto__precio {
+.cw__producto {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--cw-radio);
+  background: var(--cw-tarjeta);
 }
 
-.producto__precio small {
-  color: var(--muted);
+.cw__lista--lista .cw__producto {
+  flex-direction: row;
+  align-items: center;
 }
 
-.producto--agotado {
+.cw__producto--borde {
+  border: 1px solid var(--cw-linea);
+}
+
+.cw__producto--sombra {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.1);
+}
+
+.cw__producto--plana {
+  background: color-mix(in srgb, var(--cw-color) 8%, var(--cw-tarjeta));
+}
+
+.cw__producto--agotado {
+  filter: grayscale(1);
   opacity: 0.55;
 }
 
-.producto__etiqueta {
-  grid-column: 2 / 4;
-  justify-self: start;
+.cw__emoji {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.cw__lista--cuadricula .cw__emoji {
+  font-size: calc(var(--cw-min-tarjeta) / 4);
+  text-align: center;
+}
+
+.cw__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+}
+
+.cw__nombre {
+  font-weight: 700;
+}
+
+.cw__desc {
+  font-size: 0.85rem;
+  color: var(--cw-suave);
+}
+
+.cw__precio {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cw__precio strong {
+  color: var(--cw-color);
+  font-size: 1.1rem;
+}
+
+.cw__precio small {
+  color: var(--cw-suave);
+}
+
+.cw__agotado {
   font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--bad);
+  font-weight: 700;
+  color: var(--cw-suave);
+  text-transform: uppercase;
 }
 
 /* Botón y ventana del QR */

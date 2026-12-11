@@ -1,17 +1,27 @@
 // Página pública /c/:standId: lo que ve el comprador al escanear el QR.
-// No pide login. Precios en $ y en Bs con la tasa del día.
+// No pide login. Se pinta con el diseño que eligió el stand (disenoFinal).
 import { useEffect, useState } from 'react'
-import { getCatalogo, type CatalogoPublico as Catalogo } from './api'
+import {
+  ErrorCatalogo,
+  getCatalogo,
+  type CatalogoPublico as Catalogo,
+  type Moneda,
+  type ProductoPublico,
+} from './api'
+import { cargarLetra, DISENO_POR_DEFECTO, estiloDelDiseno } from './tema'
 import './catalogo.css'
 
 type Estado =
   | { tipo: 'cargando' }
   | { tipo: 'ok'; catalogo: Catalogo }
+  | { tipo: 'no_publicado' }
   | { tipo: 'error'; mensaje: string }
 
-const usd = (n: number) => `$ ${n.toFixed(2)}`
-const bs = (n: number) =>
+export const usd = (n: number) => `$${n.toFixed(2)}`
+export const bs = (n: number) =>
   `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+const esImagen = (s: string) => /^https?:\/\//.test(s)
 
 export default function CatalogoPublico({ standId }: { standId: string }) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
@@ -22,59 +32,128 @@ export default function CatalogoPublico({ standId }: { standId: string }) {
       .then((catalogo) => setEstado({ tipo: 'ok', catalogo }))
       .catch((err) => {
         if (control.signal.aborted) return
-        setEstado({
-          tipo: 'error',
-          mensaje:
-            err instanceof TypeError
-              ? 'No hay conexión con el servidor. Intenta de nuevo en un momento.'
-              : err instanceof Error
-                ? err.message
-                : 'Error desconocido',
-        })
+        if (err instanceof ErrorCatalogo && err.codigo === 'CATALOGO_NO_PUBLICADO') {
+          setEstado({ tipo: 'no_publicado' })
+          return
+        }
+        setEstado({ tipo: 'error', mensaje: err instanceof Error ? err.message : 'Error desconocido' })
       })
     return () => control.abort()
   }, [standId])
 
-  if (estado.tipo === 'cargando') {
-    return <main className="catalogo"><p className="catalogo__aviso">Cargando catálogo…</p></main>
-  }
-  if (estado.tipo === 'error') {
+  const p = estado.tipo === 'ok' ? estado.catalogo.personalizacion : undefined
+  const diseno = p?.disenoFinal ?? DISENO_POR_DEFECTO
+
+  useEffect(() => {
+    cargarLetra(diseno.letra)
+    if (estado.tipo === 'ok') {
+      document.title = p?.titulo ?? estado.catalogo.stand.nombre
+    }
+  }, [diseno.letra, estado, p])
+
+  if (estado.tipo !== 'ok') {
+    const texto =
+      estado.tipo === 'cargando'
+        ? 'Cargando catálogo…'
+        : estado.tipo === 'no_publicado'
+          ? 'Este stand tiene su catálogo en pausa por ahora. ¡Acércate al stand y pregunta!'
+          : estado.mensaje
     return (
-      <main className="catalogo">
-        <h1>Catálogo</h1>
-        <p className="catalogo__aviso catalogo__aviso--error">{estado.mensaje}</p>
-      </main>
+      <div className="cw" style={estiloDelDiseno(diseno)}>
+        <main className="cw__pagina">
+          <p className={`cw__aviso${estado.tipo === 'error' ? ' cw__aviso--error' : ''}`}>{texto}</p>
+        </main>
+      </div>
     )
   }
 
   const { stand, tasa, productos } = estado.catalogo
-  return (
-    <main className="catalogo">
-      <header className="catalogo__cabecera">
-        <h1>{stand.nombre}</h1>
-        <p className="catalogo__tasa">Tasa del día: {bs(tasa)} por $1</p>
-      </header>
+  const monedas: Moneda[] = p?.monedas?.length ? p.monedas : ['USD', 'BS']
+  const destacados = productos.filter((x) => x.destacado)
+  const resto = productos.filter((x) => !x.destacado)
+  const redes = p?.redes ?? {}
 
-      {productos.length === 0 ? (
-        <p className="catalogo__aviso">Este stand todavía no tiene productos.</p>
-      ) : (
-        <ul className="catalogo__lista">
-          {productos.map((p) => (
-            <li
-              key={p.id}
-              className={`producto${p.disponible ? '' : ' producto--agotado'}`}
-            >
-              <span className="producto__emoji" aria-hidden="true">{p.emoji}</span>
-              <span className="producto__nombre">{p.nombre}</span>
-              <span className="producto__precio">
-                <strong>{usd(p.precioUsd)}</strong>
-                <small>{bs(p.precioBs)}</small>
-              </span>
-              {!p.disponible && <span className="producto__etiqueta">Agotado</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+  return (
+    <div className="cw" style={estiloDelDiseno(diseno)}>
+      {p?.portada && <img className="cw__portada" src={p.portada} alt="" />}
+
+      <main className="cw__pagina">
+        <header className="cw__cabecera">
+          {p?.logo && (
+            <span className="cw__logo">
+              {esImagen(p.logo) ? <img src={p.logo} alt="" /> : p.logo}
+            </span>
+          )}
+          <div>
+            <h1 className="cw__titulo">{p?.titulo ?? stand.nombre}</h1>
+            {p?.eslogan && <p className="cw__eslogan">{p.eslogan}</p>}
+          </div>
+        </header>
+
+        {p?.descripcion && <p className="cw__descripcion">{p.descripcion}</p>}
+
+        <div className="cw__chips">
+          {monedas.includes('BS') && <span className="cw__chip">Tasa del día: {bs(tasa)} por $1</span>}
+          {redes.instagram && (
+            <a className="cw__chip" href={`https://instagram.com/${redes.instagram.replace(/^@/, '')}`}
+              target="_blank" rel="noreferrer">Instagram</a>
+          )}
+          {redes.tiktok && (
+            <a className="cw__chip" href={`https://tiktok.com/@${redes.tiktok.replace(/^@/, '')}`}
+              target="_blank" rel="noreferrer">TikTok</a>
+          )}
+          {redes.facebook && (
+            <a className="cw__chip" href={`https://facebook.com/${redes.facebook}`}
+              target="_blank" rel="noreferrer">Facebook</a>
+          )}
+        </div>
+
+        {productos.length === 0 && <p className="cw__aviso">Este stand todavía no tiene productos.</p>}
+
+        {destacados.length > 0 && (
+          <section>
+            <h2 className="cw__seccion">{p?.destacadosTitulo || 'Destacados'}</h2>
+            <Lista productos={destacados} monedas={monedas} distribucion={diseno.distribucion}
+              tarjeta={diseno.tarjeta} />
+          </section>
+        )}
+
+        {resto.length > 0 && (
+          <section>
+            {destacados.length > 0 && <h2 className="cw__seccion">Todo el menú</h2>}
+            <Lista productos={resto} monedas={monedas} distribucion={diseno.distribucion}
+              tarjeta={diseno.tarjeta} />
+          </section>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function Lista(props: {
+  productos: ProductoPublico[]
+  monedas: Moneda[]
+  distribucion: string
+  tarjeta: string
+}) {
+  return (
+    <ul className={`cw__lista cw__lista--${props.distribucion}`}>
+      {props.productos.map((x) => (
+        <li key={x.id}
+          className={`cw__producto cw__producto--${props.tarjeta}${x.disponible ? '' : ' cw__producto--agotado'}`}>
+          <span className="cw__emoji" aria-hidden="true">{x.emoji}</span>
+          <div className="cw__info">
+            <span className="cw__nombre">{x.nombre}</span>
+            {x.descripcion && <span className="cw__desc">{x.descripcion}</span>}
+            <span className="cw__precio">
+              {props.monedas.includes('USD') && <strong>{usd(x.precioUsd)}</strong>}
+              {props.monedas.includes('BS') &&
+                (props.monedas.includes('USD') ? <small>{bs(x.precioBs)}</small> : <strong>{bs(x.precioBs)}</strong>)}
+            </span>
+            {!x.disponible && <span className="cw__agotado">Agotado</span>}
+          </div>
+        </li>
+      ))}
+    </ul>
   )
 }
