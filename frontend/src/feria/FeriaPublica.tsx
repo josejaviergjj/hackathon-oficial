@@ -4,6 +4,7 @@ import { Monograma } from '../monograma'
 import type { Pedido } from '../catalogo/api'
 import { ErrorFeria, getFeria, getPedido, pedirEnFeria, type DatosFeria, type PedidoFeria, type ProductoFeria } from './api'
 import './feria.css'
+import { CLAVES, leer } from '../almacenLocal'
 import { ReportarPago } from '../catalogo/ReportarPago'
 import { esPedidoPerdido, PedidoPerdido, type PagoBorrador } from '../catalogo/PedidoPerdido'
 
@@ -27,6 +28,9 @@ const RUBROS: { id: string; nombre: string; patron: RegExp }[] = [
 ]
 const rubroDe = (s: { nombre: string; eslogan: string | null }) =>
   RUBROS.find((r) => r.patron.test(`${s.nombre} ${s.eslogan ?? ''}`))?.id ?? 'otros'
+
+/** Si este dispositivo ya tiene una caja abierta, el botón dice «Ir a mi caja». */
+const haySesion = !!leer(CLAVES.sesion, null)
 
 const conPunto = (t: string) => (/[.!?…]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`)
 
@@ -178,6 +182,7 @@ export default function FeriaPublica() {
     <main className="fe">
       <header className="fe-hero">
         <div className="fe-hero__contenido">
+          <div className="fe-hero__barra">
           <span className="fe-marca">
             <span className="fe-marca__logo">{feria.logo ? <img src={feria.logo} alt="" /> : <img src="/icono.svg" alt="" />}</span>
             <span>
@@ -185,6 +190,8 @@ export default function FeriaPublica() {
               <small>{feria.lugar ?? 'Para ferias de emprendedores'}</small>
             </span>
           </span>
+          <a className="fe-entrar" href="/entrar">{haySesion ? 'Ir a mi caja' : 'Entrar a mi caja'} <Flecha /></a>
+          </div>
           <h1>{feria.nombre}</h1>
           <p className="fe-hero__eslogan">
             {conPunto(feria.eslogan ?? 'Todos los stands en un solo lugar')} Pide en varias tiendas con un solo carrito y paga desde tu teléfono.

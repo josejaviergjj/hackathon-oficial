@@ -6,16 +6,15 @@ import { CatalogoPublico, standIdDesdeRuta } from './catalogo'
 import { Inscripcion, MiPasaporte, rutaPasaporte } from './pasaporteFeria'
 import { esRutaFeria } from './feria/api'
 import FeriaPublica from './feria/FeriaPublica'
-import { CLAVES, leer } from './almacenLocal'
 
 // Páginas públicas (sin login): /c/<standId> es el catálogo del QR del stand,
 // /pasaporte la inscripción (QR de la entrada) y /pasaporte/<llave> el pasaporte
 // del visitante. Todo lo demás es la caja.
 const standIdCatalogo = standIdDesdeRuta()
 const rutaPas = rutaPasaporte()
-// /feria es la página de todas las tiendas. En "/" la ve quien no tiene sesión en este
-// dispositivo; las cajas entran por /entrar (o ya tienen la sesión guardada).
-const verFeria = esRutaFeria() || (window.location.pathname === '/' && !leer(CLAVES.sesion, null))
+// La feria (todas las tiendas) es la página principal: "/" y "/feria".
+// Las cajas y el organizador entran por /entrar (ahí sigue su sesión guardada).
+const verFeria = esRutaFeria() || window.location.pathname === '/'
 
 function Pagina() {
   if (rutaPas?.tipo === 'inscripcion') return <Inscripcion />

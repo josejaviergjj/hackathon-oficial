@@ -80,6 +80,29 @@
   display: grid;
   gap: 1rem;
 }
+.fe-hero__barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.fe-entrar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #fff 18%, transparent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+.fe-entrar:hover {
+  background: var(--lateral-2);
+  border-color: var(--fe-naranja);
+}
 .fe-marca {
   display: inline-flex;
   align-items: center;
