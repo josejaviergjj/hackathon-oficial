@@ -229,3 +229,10 @@
   border-radius: 1rem;
   background: #fff;
 }
+
+/* Que los estilos generales de la app no estiren los checkbox. */
+.mc input[type='checkbox'] {
+  width: auto;
+  flex: none;
+  margin: 0;
+}
