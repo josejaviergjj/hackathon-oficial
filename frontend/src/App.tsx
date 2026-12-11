@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, getConfig, getStand, getTasa, getYo, setToken } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
+import { MiCatalogo } from './catalogo'
 import { Caja } from './pantallas/Caja'
 import { AvisoRechazadas, IndicadorConexion } from './pantallas/Conexion'
 import { useCola } from './cola'
@@ -16,7 +17,7 @@ import { Turno } from './pantallas/Turno'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 
-type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'reporte' | 'tasa' | 'stands' | 'general'
+type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'stands' | 'general'
 
 const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
   emprendedor: [
@@ -24,6 +25,7 @@ const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
     { id: 'ventas', texto: '📋 Ventas de hoy' },
     { id: 'turno', texto: '💵 Abrir/cerrar caja' },
     { id: 'inventario', texto: '📦 Inventario' },
+    { id: 'catalogo', texto: '🎨 Mi catálogo' },
     { id: 'reporte', texto: '📊 Reporte del día' },
   ],
   organizador: [
@@ -147,6 +149,7 @@ function App() {
             {actual === 'ventas' && usuario.standId && <Ventas standId={usuario.standId} standNombre={standNombre} config={config} />}
             {actual === 'turno' && usuario.standId && <Turno standId={usuario.standId} />}
             {actual === 'inventario' && usuario.standId && <Inventario standId={usuario.standId} tasa={tasa} />}
+            {actual === 'catalogo' && usuario.standId && <MiCatalogo standId={usuario.standId} />}
             {actual === 'reporte' && usuario.standId && <ReporteDelStand standId={usuario.standId} config={config} />}
             {actual === 'tasa' && (
               <TasaVista
