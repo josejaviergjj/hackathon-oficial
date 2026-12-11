@@ -327,4 +327,27 @@
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-size: 0.62rem;
   font-weight: 750;
+/* Panel: pasaporte o premio recién generado */
+.pp-generado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border: 2px dashed var(--ok);
+  border-radius: 0.8rem;
+}
+
+.pp-generado__qr {
+  padding: 0.5rem;
+  background: #fff;
+  border-radius: 0.5rem;
+  line-height: 0;
+}
+
+.pp-generado__codigo {
+  font-family: ui-monospace, monospace;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
 }
