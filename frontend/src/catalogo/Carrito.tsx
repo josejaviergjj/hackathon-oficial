@@ -16,7 +16,7 @@ const TEXTO_ESTADO: Record<EstadoPedido, string> = {
 }
 
 const claveGuardado = (standId: string) => `catalogo.pedido.${standId}`
-const REFRESCO_MS = 7000
+const REFRESCO_MS = 5000
 
 export function Carrito(props: {
   standId: string
@@ -183,7 +183,7 @@ export function Carrito(props: {
                 </button>
               )}
               <button type="button" className="cw-boton" disabled={enviando || lineas.length === 0} onClick={enviar}>
-                {enviando ? 'Enviando…' : 'Enviar pedido al stand'}
+                {enviando ? 'Enviando…' : 'Pedir al stand'}
               </button>
             </div>
             <p className="cw-panel__nota">Pagas en el stand al retirar. El precio final es el de la caja.</p>

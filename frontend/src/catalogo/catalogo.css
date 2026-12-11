@@ -399,7 +399,8 @@ a.cw__chip:hover {
 
 .cw-pedido__numero {
   font-family: var(--cw-letra-titulos);
-  font-size: 1.3rem;
+  font-size: clamp(1.8rem, 8vw, 2.6rem);
+  line-height: 1;
   font-weight: 700;
 }
 
