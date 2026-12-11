@@ -93,7 +93,7 @@ interface VentaNueva {
   vuelto: ParteVuelto[]; // [] si no hay vuelto
   sinConexion: boolean;  // true si se hizo sin internet
   pedidoId?: string;     // si se cobra un pedido hecho desde el QR
-  tarjetaCodigo?: string;     // tarjeta de fidelidad del cliente (suma sellos; también sin internet)
+  tarjetaCodigo?: string;     // pasaporte de la feria del visitante (pone el sello del stand; también sin internet)
   recompensaCodigo?: string;  // premio que el cliente canjea en esta compra
 }
 
@@ -102,7 +102,8 @@ interface Venta extends Omit<VentaNueva, "items"> {
   subtotalUsd: number;   // suma de líneas
   descuentoUsd: number;  // por un premio canjeado (0 si no hay)
   totalUsd: number;      // subtotal − descuento: es lo que se cobra
-  sellosGanados: number;
+  sellosGanados: number;  // sellos del pasaporte que dio esta venta (0 o 1)
+  premiosGanados: string[]; // códigos de premios que ganó con esta venta
   totalBs: number;
   vendedorId: string;
   recibidaEn: string;    // hora del servidor
@@ -361,48 +362,52 @@ interface Pedido {
 - **Cobrar:** la caja carga las líneas del pedido en el carrito y hace el `POST /ventas` normal con
   `pedidoId`. El backend lo pasa a `cobrado` y guarda `ventaId`. El precio que vale es el de la caja al cobrar.
 
-## Fidelización: tarjeta de sellos que sube de nivel
+## Pasaporte de la feria (fidelización)
 
-Un programa por stand. El cliente escanea un **segundo QR** del stand, se inscribe
-con nombre y teléfono y le queda **su tarjeta en el teléfono** (instalable como app).
-Cada compra suma sellos; al llenar la tarjeta gana el premio y **pasa a la siguiente
-tarjeta (siguiente nivel)**, que pide más sellos y da un premio mejor. Puede haber
-premios a mitad de camino ("en el sello 3, 10 % de descuento").
-Sin puntos y sin varios tipos de tarjeta: solo sellos y niveles.
+**Uno solo para toda la feria, lo configura el organizador.** El visitante escanea el QR de la
+entrada, se inscribe con nombre y teléfono y le queda **su pasaporte en el teléfono** (instalable
+como app). Cada **stand distinto** donde compra le pone un sello, con el logo de ese stand. Al
+llenar el nivel gana el premio y pasa al **siguiente nivel** ("Explorador" → "Viajero"…). Puede
+haber premios a mitad de camino. Al organizador le sirve porque mueve gente entre los stands.
+Sin puntos y sin varios tipos de tarjeta.
+
+Datos de prueba: activo, 2 niveles de 2 sellos (la feria tiene 2 stands). Explorador → 10 % en
+cualquier stand; Viajero → guayoyo gratis en el sello 1 y entrada al sorteo al llenarlo.
 
 ```ts
 interface Recompensa {
   tipo: "descuento_porcentaje" | "descuento_monto" | "producto" | "personalizada";
   valor: number;              // 10 = 10 % o 2 = 2 $ (según tipo); 0 en producto/personalizada
-  productoId: string | null;  // si tipo = producto (1 unidad gratis)
-  titulo: string;             // "Malta de cortesía" (si va vacío lo escribe el backend)
+  productoId: string | null;  // si tipo = producto (1 unidad gratis; se canjea en el stand que lo vende)
+  titulo: string;             // "10 % en tu próxima compra" (si va vacío lo escribe el backend)
   descripcion: string;
 }
 interface Nivel {
-  id: string; nombre: string;  // "Bronce", "Plata", "Oro"…
-  sellos: number;              // casillas de esta tarjeta (2–30)
+  id: string; nombre: string;  // "Explorador", "Viajero"…
+  sellos: number;              // casillas de este nivel (2–30; con sellosPor "stand", ≤ número de stands)
   color: string | null;        // color de los sellos en este nivel (null = el del diseño)
   recompensa: Recompensa;      // la de la última casilla
   enElCamino: { sello: number; recompensa: Recompensa }[];  // premios intermedios
 }
-interface DisenoTarjeta {
+interface DisenoPasaporte {
   estilo: "clasica" | "degradado" | "minimal" | "noche" | "kraft";
   colorFondo: string; colorFondo2: string;   // colorFondo2 = segundo color del degradado
   colorTexto: string; colorSello: string;
   icono: "logo" | "check" | "x" | "estrella" | "corazon" | "taza" | "circulo" | "diamante" | "rayo" | "regalo" | "numero";
+                            // "logo" = cada sello lleva el logo del stand que lo puso (standsSellados[i].logo)
   selloVacio: "circulo" | "punteado" | "tenue" | "numero";
   forma: "circulo" | "cuadrado" | "redondeado";
   tamanoFigura: "pequena" | "mediana" | "grande";
   inclinar: boolean;        // sellos un poco girados, como de tinta (ángulo fijo por casilla)
   marcarPremios: boolean;   // las casillas con premio llevan 🎁
-  mostrarLogo: boolean;     // logo = el del catálogo web del stand
+  mostrarLogo: boolean;
   titulo: string; mensaje: string; condiciones: string;
 }
 interface Programa {
-  standId: string; activo: boolean; nombre: string;
-  diseno: DisenoTarjeta;
-  reglas: { sellosPor: "compra" | "monto"; montoPorSello: number; compraMinima: number; maximoPorDia: number | null };
-  niveles: Nivel[];                       // 1 a 10 tarjetas
+  activo: boolean; nombre: string;
+  diseno: DisenoPasaporte;
+  reglas: { sellosPor: "stand" | "compra"; compraMinima: number };  // "stand" = 1 sello por stand distinto por nivel
+  niveles: Nivel[];                       // 1 a 10
   alTerminar: "repetir_ultimo" | "reiniciar" | "terminar";
 }
 interface PremioGanado {
@@ -411,46 +416,50 @@ interface PremioGanado {
   nivel: string; sello: number; ganadoEn: string;
   canjeadoEn: string | null; ventaId: string | null;
 }
-interface Tarjeta {
-  codigo: string;            // lo que escanea/escribe la caja, p. ej. "AR-4F7K"
-  llave: string;             // secreta: va en la URL de la app del cliente
-  standId: string; cliente: { nombre: string; telefono: string };
-  nivelIndice: number; nivel: Nivel;      // tarjeta actual
-  sellos: number;                          // sellos en la tarjeta actual
+interface Pasaporte {
+  codigo: string;            // lo que escanea/escribe la caja de cualquier stand, p. ej. "PF-4F7K"
+  llave?: string;            // secreta: solo en las respuestas públicas; va en la URL de la app del visitante
+  cliente: { nombre: string; telefono: string };
+  nivelIndice: number; nivel: Nivel; totalNiveles: number;
+  sellos: number;                          // sellos en el nivel actual
+  standsSellados: { standId: string; nombre: string; logo: string | null }[];  // en orden, un sello cada uno
   tarjetasCompletadas: number; terminado: boolean;
   premios: PremioGanado[];                 // disponibles primero
-  historial: { en: string; sellos: number; motivo: string; ventaId: string | null }[];
+  historial: { en: string; sellos: number; motivo: string; ventaId: string | null; standId: string | null }[];
   creadaEn: string;
 }
 ```
 
-**Cómo se ganan sellos:** al cobrar, la caja escanea el QR de la tarjeta del cliente (o escribe
-su código) y manda `tarjetaCodigo` en `POST /ventas`. Funciona igual sin internet: la venta va a
-la cola con el código y los sellos se suman al sincronizar. `sellosPor: "compra"` = 1 sello por
-compra (si llega a `compraMinima`); `"monto"` = 1 sello por cada `montoPorSello` $.
+**Cómo se ganan sellos:** al cobrar, la caja escanea el QR del pasaporte (o escribe su código) y
+manda `tarjetaCodigo` en `POST /ventas`. Funciona igual sin internet (la venta va a la cola con el
+código y el sello se pone al sincronizar). La venta devuelve `sellosGanados` y `premiosGanados`:
+mostrar "¡Sello puesto!" o "¡Ganó un premio!" en el recibo.
 
-**Cómo se canjea un premio:** el cliente muestra el código del premio, la caja lo valida y manda
-`recompensaCodigo` en `POST /ventas`. El backend calcula el descuento (el cajero no escribe montos):
-porcentaje del subtotal, monto fijo, o el precio de 1 unidad del producto (debe estar en el carrito).
-El cobro se cuadra contra `totalUsd` (ya con el descuento). Un premio usado dos veces: con internet
-409 `RECOMPENSA_USADA`; por sincronización se acepta con alerta `RECOMPENSA_REPETIDA`.
+**Cómo se canjea un premio:** el visitante muestra el código del premio, la caja lo valida
+(`GET /pasaporte/premios/:codigo`) y manda `recompensaCodigo` en `POST /ventas`. El backend calcula
+el descuento (el cajero no escribe montos): % del subtotal, monto fijo, o el precio de 1 unidad del
+producto (debe estar en el carrito). **El cobro se cuadra contra el total ya rebajado**
+(`subtotal − descuento`). Premio usado dos veces: con internet 409 `RECOMPENSA_USADA`; por
+sincronización se acepta con alerta `RECOMPENSA_REPETIDA`. Anular la venta devuelve el premio.
+Otros errores: 404 `TARJETA_INVALIDA`, 404 `RECOMPENSA_INVALIDA`, 400 `RECOMPENSA_NO_APLICA`.
 
-### Endpoints (panel del stand) 🔒 dueño del stand u organizador
-- `GET /api/fidelidad/opciones` (sin login) → `{ estilos: [{id, nombre, diseno}], iconos, sellosVacios, formas, tamanos, tiposRecompensa }`
-- `GET /api/stands/:standId/fidelidad` → `{ programa: Programa, resumen: { miembros, sellosHoy, premiosGanados, premiosCanjeados } }`
-- `PUT /api/stands/:standId/fidelidad` Body: `Programa` sin `standId` (`diseno` puede ir parcial) → 200 `Programa` · 400 `DATOS_INVALIDOS`
-- `GET /api/stands/:standId/fidelidad/miembros` → `Tarjeta[]` (sin `llave`)
-- `GET /api/stands/:standId/fidelidad/tarjetas/:codigo` → `Tarjeta` (sin `llave`) · 404 · para mostrarla en la caja antes de cobrar
-- `GET /api/stands/:standId/fidelidad/premios/:codigo` → `PremioGanado` (para validar antes de cobrar) · 404 · 409 `RECOMPENSA_USADA`
-- `POST /api/stands/:standId/fidelidad/premios/:codigo/entregar` → `PremioGanado` (premios `personalizada` que no van en una venta)
-- `POST /api/stands/:standId/fidelidad/tarjetas/:codigo/sellos` Body `{ "cantidad": 1, "motivo": "Promo inauguración" }` → `Tarjeta` (sellar a mano)
+### Endpoints del panel 🔒
+- `GET /api/pasaporte/opciones` (sin login) → `{ estilos: [{id, nombre, diseno}], iconos, sellosVacios, formas, tamanos, tiposRecompensa, alTerminar, sellosPor, maxNiveles, maxSellos }`
+- `GET /api/pasaporte` (cualquier usuario) → `{ programa: Programa, resumen: { miembros, sellosHoy, premiosGanados, premiosCanjeados, standsParticipantes } }`
+- `PUT /api/pasaporte` (organizador) Body: cualquier campo de `Programa` (`diseno` puede ir parcial;
+  `niveles` reemplaza la lista) → 200 `Programa` · 400 `DATOS_INVALIDOS` / `NIVEL_IMPOSIBLE` / `PRODUCTO_INVALIDO`
+- `GET /api/pasaporte/miembros` (organizador) → `Pasaporte[]`
+- `GET /api/pasaporte/tarjetas/:codigo` (cualquier usuario: la caja lo muestra antes de cobrar) → `Pasaporte` · 404 `TARJETA_INVALIDA`
+- `POST /api/pasaporte/tarjetas/:codigo/sellos` (organizador) Body `{ "cantidad": 1, "motivo": "Visitó la tarima" }` → `Pasaporte` + `premiosGanados`
+- `GET /api/pasaporte/premios/:codigo` (cualquier usuario) → `PremioGanado` + `cliente` + `tarjetaCodigo` · 404 · 409 `RECOMPENSA_USADA`
+- `POST /api/pasaporte/premios/:codigo/entregar` (cualquier usuario) → igual (para premios `personalizada`, p. ej. el sorteo)
 
-### Endpoints del cliente (sin login)
-- `GET /api/publico/stands/:standId/fidelidad` → `{ stand, logo, programa: { nombre, diseno, niveles, reglas, alTerminar } }` (página de inscripción) · 404 `FIDELIDAD_INACTIVA`
-- `POST /api/publico/stands/:standId/fidelidad/unirse` Body `{ "nombre": "Ana", "telefono": "04141234567" }`
-  → 201 `Tarjeta` (con `llave`). Si ese teléfono ya tiene tarjeta en el stand, 200 con la misma.
-- `GET /api/publico/tarjetas/:llave` → `Tarjeta` + `programa` (la app del cliente; refrescar al abrir)
+### Endpoints del visitante (sin login)
+- `GET /api/publico/pasaporte` → `{ programa: { nombre, diseno, niveles, reglas, alTerminar }, stands: [{ id, nombre, logo }] }` · 404 `FIDELIDAD_INACTIVA`
+- `POST /api/publico/pasaporte/unirse` Body `{ "nombre": "Ana", "telefono": "04141234567" }`
+  → 201 `Pasaporte` (con `llave`). Si ese teléfono ya tiene pasaporte, 200 con el mismo.
+- `GET /api/publico/pasaportes/:llave` → `Pasaporte` + `programa` + `stands` (la app del visitante; refrescar al abrir)
 
-**QR de inscripción:** `https://hackathon-oficial.vercel.app/f/<standId>`.
-**App del cliente:** `https://hackathon-oficial.vercel.app/t/<llave>` (guardar la llave en localStorage;
-"Agregar a pantalla de inicio" la deja como app). La tarjeta muestra un QR con su `codigo` para la caja.
+**QR de la entrada:** `https://hackathon-oficial.vercel.app/pasaporte`.
+**App del visitante:** `https://hackathon-oficial.vercel.app/pasaporte/<llave>` (guardar la llave en
+localStorage; "Agregar a pantalla de inicio" la deja como app). Muestra un QR con su `codigo` para la caja.
