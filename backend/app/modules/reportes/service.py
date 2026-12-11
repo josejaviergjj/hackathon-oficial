@@ -14,6 +14,7 @@ from app.core.config import ZONA
 from app.core.deps import Usuario, exigir_acceso_al_stand
 from app.core.dinero import r2
 from app.db.almacen import almacen
+from app.modules.caja.service import sesion_del_dia
 from app.modules.config.service import metodo as buscar_metodo
 from app.modules.stands.service import obtener as obtener_stand
 from app.modules.ventas.service import dia_de
@@ -83,7 +84,10 @@ def reporte_stand(usuario: Usuario, stand_id: str, fecha: str | None) -> dict:
     stand = obtener_stand(stand_id)
     exigir_acceso_al_stand(usuario, stand_id)
     fecha = fecha or hoy()
-    return {"standId": stand_id, "nombre": stand["nombre"], "fecha": fecha, **_resumen(*_del_dia(fecha, stand_id))}
+    with almacen.leer() as db:
+        caja = sesion_del_dia(db, stand_id, fecha)
+    return {"standId": stand_id, "nombre": stand["nombre"], "fecha": fecha,
+            **_resumen(*_del_dia(fecha, stand_id)), "caja": caja}
 
 
 def reporte_general(fecha: str | None) -> dict:
