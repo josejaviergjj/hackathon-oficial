@@ -18,6 +18,7 @@ from app.core.config import ZONA
 from app.db.almacen import almacen, _vacio
 from app.db.semilla import sembrar
 from app.modules.caja import service as caja
+from app.modules.monedas import service as monedas
 from app.modules.pasaporte import service as pasaporte
 from app.modules.sincronizacion import service as sincronizacion
 from app.modules.ventas import service as ventas
@@ -63,9 +64,24 @@ def cargar(reiniciar: bool = True) -> dict:
         tasa = db["tasa"]["bsPorUsd"]
     admin, carmen, luis = _usuario("u-admin"), _usuario("u-arepas"), _usuario("u-cafe")
 
+    # Monedas de la feria de frontera: euros y pesos colombianos, en efectivo.
+    for codigo, nombre, simbolo, por_usd in (("EUR", "Euro", "€", 0.92), ("COP", "Peso colombiano", "COL$", 4000)):
+        if codigo not in {m["codigo"] for m in monedas.listar_monedas()}:
+            try:
+                monedas.crear_moneda({"codigo": codigo, "nombre": nombre, "simbolo": simbolo, "porUsd": por_usd})
+            except Exception:  # ya existía (demo sin reiniciar)
+                pass
+    with almacen.leer() as db:
+        hay = monedas.todos_los_metodos(db)
+    for id_metodo, nombre, moneda in (("euros", "Euros", "EUR"), ("pesos", "Pesos", "COP")):
+        if id_metodo not in hay:
+            monedas.crear_metodo(admin, {"nombre": nombre, "moneda": moneda, "daVuelto": True})
+    with almacen.leer() as db:
+        tasas = monedas.tasas_actuales(db)
+
     # Las dos cajas abrieron temprano con su fondo.
     abiertas = []
-    for usuario, stand, fondo in ((carmen, "st-arepas", {"USD": 10, "BS": 2000}), (luis, "st-cafe", {"USD": 5, "BS": 1000})):
+    for usuario, stand, fondo in ((carmen, "st-arepas", {"USD": 10, "BS": 2000, "COP": 20000}), (luis, "st-cafe", {"USD": 5, "BS": 1000})):
         try:
             abiertas.append(caja.abrir(usuario, stand, fondo)["id"])
         except Exception:  # ya tenía una caja abierta (demo sin reiniciar): se usa esa
@@ -91,6 +107,12 @@ def cargar(reiniciar: bool = True) -> dict:
         (luis, _venta("st-cafe", [("p-guayoyo", 2), ("p-golfeado", 1)], [bs(4 * tasa)], horas[1], tasa=tasa,
                       tarjeta=ana["codigo"])),
         (carmen, _venta("st-arepas", [("p-tequenos", 2)], [pm(5 * tasa, "48213377")], horas[2], tasa=tasa)),
+        # Una turista paga 1 tequeño con un billete de 5 €: vuelto 2 $ y el resto en pesos.
+        (carmen, {**_venta("st-arepas", [("p-tequenos", 1)], [{"metodo": "euros", "moneda": "EUR", "monto": 5}],
+                           _mas(horas[2], 6), tasa=tasa,
+                           vuelto=[{"moneda": "USD", "monto": 2},
+                                   {"moneda": "COP", "monto": round((5 / tasas["EUR"] - 2.5 - 2) * tasas["COP"], 2)}]),
+                  "tasas": tasas}),
         (luis, _venta("st-cafe", [("p-marron", 2)], [usd(1), bs(2 * tasa)], horas[3], tasa=tasa,
                       tarjeta=pedro["codigo"])),
         (carmen, _venta("st-arepas", [("p-malta", 3), ("p-reina", 2)], [usd(5), pm(5 * tasa, "48219901")], horas[4],
