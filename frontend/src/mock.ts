@@ -63,7 +63,7 @@ const CONFIG: Config = {
   metodosPago: [
     { id: 'efectivo_bs', nombre: 'Efectivo Bs', moneda: 'BS', daVuelto: true, pideReferencia: false },
     { id: 'divisas', nombre: 'Divisas ($)', moneda: 'USD', daVuelto: true, pideReferencia: false },
-    { id: 'pago_movil', nombre: 'Pago móvil', moneda: 'BS', daVuelto: false, pideReferencia: true },
+    { id: 'pago_movil', nombre: 'Pago móvil', moneda: 'BS', daVuelto: false, pideReferencia: true, aDistancia: true, deFabrica: true, ayuda: 'Banco, teléfono y cédula del stand. Referencia: los últimos dígitos del comprobante.' },
     { id: 'euros', nombre: 'Euros (efectivo)', moneda: 'EUR', daVuelto: true, pideReferencia: false },
   ],
   monedasDetalle: [{ codigo: 'EUR', nombre: 'Euro', simbolo: '€', porUsd: 0.92, decimales: 2 }],

@@ -3183,3 +3183,235 @@ button.peligro--suave {
   margin: 0;
   text-align: center;
 }
+
+/* ---------- #34 Cuentas: datos de cobro, métodos apagados y movimientos a la derecha ---------- */
+.cuentas__cuerpo {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 1100px) {
+  .cuentas__cuerpo--libro {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+  }
+  .cuentas__cuerpo--libro .cuentas__grilla {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+  .cuentas__libro {
+    position: sticky;
+    top: 5.5rem;
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+  }
+}
+.cuentas__libro-cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.cuentas__libro-cabeza h3 {
+  margin: 0;
+}
+.cuentas__libro .libro {
+  overflow-x: auto;
+}
+.etiqueta--apagada {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.datos-cobro {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radio-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+.datos-cobro > div {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+}
+.datos-cobro dt {
+  color: var(--muted);
+}
+.datos-cobro dd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  min-width: 0;
+}
+.datos-cobro dd span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+button.copiar {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  min-height: 0;
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+/* ---------- #34 Monedas y métodos en tarjetas ---------- */
+.monedas-grilla,
+.metodos-grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 1rem;
+}
+.moneda-tarjeta,
+.metodo-tarjeta {
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radio);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.moneda-tarjeta--apagada {
+  opacity: 0.55;
+}
+.moneda-tarjeta header,
+.metodo-tarjeta header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.moneda-tarjeta header > div,
+.metodo-tarjeta header > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.moneda-tarjeta__codigo {
+  display: grid;
+  place-items: center;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 0.4rem;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+}
+.moneda-tarjeta__tasa {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+.moneda-tarjeta__tasa strong,
+.moneda-tarjeta__tasa input {
+  font-size: 1.6rem;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.moneda-tarjeta__tasa input {
+  width: 8.5rem;
+  padding: 0.1rem 0.4rem;
+}
+.interruptor-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.interruptor-mini--fijo {
+  cursor: default;
+  color: var(--muted);
+}
+.metodo-tarjeta {
+  background: var(--surface);
+}
+.metodo-tarjeta__ayuda {
+  margin: 0;
+}
+.metodo-tarjeta__casillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+}
+.metodo-tarjeta__cae {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.metodo-tarjeta__comprador {
+  display: grid;
+  gap: 0.35rem;
+}
+.metodo-tarjeta .aviso,
+.metodo-tarjeta__comprador p {
+  margin: 0;
+}
+.metodos-apagados {
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radio-sm);
+  border: 1px dashed var(--border);
+}
+.metodos-apagados summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+}
+.metodos-apagados ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.metodos-apagados li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.vuelto__equivale {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+button.vuelto__sugerido {
+  justify-content: flex-start;
+  width: 100%;
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  color: var(--ok);
+}
+.cuentas__total b {
+  color: var(--text);
+  font-weight: 700;
+}
+.cuentas__cuerpo .cuenta--abierta {
+  grid-column: auto;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.metodo-tarjeta .datos-cobro > div {
+  grid-template-columns: 5.4rem minmax(0, 1fr);
+}

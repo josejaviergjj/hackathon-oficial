@@ -2,14 +2,21 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   crearMetodoPago,
   crearMoneda,
+  editarCuenta,
   editarMetodoPago,
   editarMoneda,
+  getCuentas,
   getMetodosPago,
   getMonedas,
+  getTasa,
   mensajeDeError,
 } from '../api'
 import { aNumero, bs } from '../formato'
-import type { DatosCobro, MetodoPago, MonedaConfig } from '../tipos'
+import type { Cuenta, DatosCobro, MetodoPago, MonedaConfig, Tasa } from '../tipos'
+import { DatosCobroVista } from './Cuentas'
+
+const fechaTasa = (iso: string) =>
+  new Date(iso).toLocaleString('es-VE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Organizador (sin standId): monedas de la feria y métodos de pago generales.
@@ -18,15 +25,24 @@ import type { DatosCobro, MetodoPago, MonedaConfig } from '../tipos'
 export function Monedas({ standId, onCambio }: { standId?: string | null; onCambio: () => void }) {
   const [monedas, setMonedas] = useState<MonedaConfig[]>([])
   const [metodos, setMetodos] = useState<MetodoPago[]>([])
+  const [cuentas, setCuentas] = useState<Cuenta[]>([])
+  const [tasa, setTasa] = useState<Tasa | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const esOrganizador = !standId
 
   const cargar = useCallback(async () => {
     try {
-      const [ms, mps] = await Promise.all([getMonedas(), getMetodosPago(standId)])
+      const [ms, mps, cs, ts] = await Promise.all([
+        getMonedas(),
+        getMetodosPago(standId),
+        standId ? getCuentas(standId).then((d) => d.cuentas) : Promise.resolve([] as Cuenta[]),
+        getTasa().catch(() => null),
+      ])
       setMonedas(ms)
       setMetodos(mps)
+      setCuentas(cs)
+      setTasa(ts)
       setError(null)
     } catch (e) {
       setError(mensajeDeError(e))
@@ -59,46 +75,54 @@ export function Monedas({ standId, onCambio }: { standId?: string | null; onCamb
         <section className="tarjeta">
           <h3>Monedas</h3>
           <p className="muted pequeno">Todo se lleva en $. Cada moneda dice cuántas unidades vale 1 $. El bolívar usa la tasa del día.</p>
-          <table className="tabla">
-            <thead>
-              <tr><th>Código</th><th>Nombre</th><th>Símbolo</th><th className="num">1 $ =</th><th className="num">En Bs</th><th>Activa</th></tr>
-            </thead>
-            <tbody>
-              {monedas.map((m) => (
-                <tr key={m.codigo}>
-                  <td><strong>{m.codigo}</strong>{m.base && <span className="etiqueta">base</span>}</td>
-                  <td>{m.nombre}</td>
-                  <td>{m.simbolo}</td>
-                  <td className="num">
-                    {m.base ? (
-                      `${m.porUsd.toLocaleString('es-VE')} ${m.codigo}`
-                    ) : (
-                      <input
-                        className="tabla__entrada"
-                        inputMode="decimal"
-                        defaultValue={String(m.porUsd).replace('.', ',')}
-                        aria-label={`Unidades de ${m.codigo} por 1 $`}
-                        onBlur={(e) => {
-                          const n = aNumero(e.target.value)
-                          if (n > 0 && n !== m.porUsd) hacer(() => editarMoneda(m.codigo, { porUsd: n }), `Tasa de ${m.codigo} guardada.`)
-                        }}
-                      />
-                    )}
-                  </td>
-                  <td className="num muted">{m.codigo === 'BS' ? '—' : bs(m.enBs)}</td>
-                  <td>
+          <div className="monedas-grilla">
+            {monedas.map((m) => (
+              <article key={m.codigo} className={`moneda-tarjeta ${m.activa ? '' : 'moneda-tarjeta--apagada'}`}>
+                <header>
+                  <span className="moneda-tarjeta__codigo">{m.simbolo}</span>
+                  <div>
+                    <strong>{m.nombre}</strong>
+                    <span className="muted pequeno">{m.codigo}{m.base && ' · base'}</span>
+                  </div>
+                  <label className="interruptor-mini">
                     <input
                       type="checkbox"
                       checked={m.activa}
                       disabled={m.base}
-                      aria-label={`${m.codigo} activa`}
                       onChange={(e) => hacer(() => editarMoneda(m.codigo, { activa: e.target.checked }), `${m.codigo} ${e.target.checked ? 'activada' : 'desactivada'}.`)}
                     />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    Activa
+                  </label>
+                </header>
+                <div className="moneda-tarjeta__tasa">
+                  <span>1 $ =</span>
+                  {m.base || m.codigo === 'BS' ? (
+                    <strong>{(m.codigo === 'BS' && tasa ? tasa.bsPorUsd : m.porUsd).toLocaleString('es-VE', { maximumFractionDigits: 4 })}</strong>
+                  ) : (
+                    <input
+                      inputMode="decimal"
+                      defaultValue={String(m.porUsd).replace('.', ',')}
+                      aria-label={`Unidades de ${m.codigo} por 1 $`}
+                      onBlur={(e) => {
+                        const n = aNumero(e.target.value)
+                        if (n > 0 && n !== m.porUsd) hacer(() => editarMoneda(m.codigo, { porUsd: n }), `Tasa de ${m.codigo} guardada.`)
+                      }}
+                    />
+                  )}
+                  <span>{m.codigo}</span>
+                </div>
+                <span className="muted pequeno">
+                  {m.codigo === 'BS'
+                    ? tasa
+                      ? `Tasa ${tasa.fuente} del ${fechaTasa(tasa.actualizadaEn)} (${tasa.modo === 'automatica' ? 'automática' : 'manual'}). Se cambia en Tasa del día.`
+                      : 'Se cambia en Tasa del día.'
+                    : m.base
+                      ? 'Todo se lleva en esta moneda.'
+                      : `1 ${m.codigo} ≈ ${bs(m.enBs)}`}
+                </span>
+              </article>
+            ))}
+          </div>
           <NuevaMoneda onCrear={(m) => hacer(() => crearMoneda(m), `Moneda ${m.codigo} creada.`)} />
         </section>
       )}
@@ -109,31 +133,37 @@ export function Monedas({ standId, onCambio }: { standId?: string | null; onCamb
           Cómo paga el cliente. Los "efectivo" dan vuelto; los que piden referencia avisan si se repite.
           {!esOrganizador && ' Los generales los define el organizador; aquí puedes crear los tuyos (p. ej. Zelle).'}
         </p>
-        <table className="tabla">
-          <thead>
-            <tr><th>Nombre</th><th>Moneda</th><th>De</th><th>Efectivo</th><th>Pide referencia</th><th>Sale en el QR</th><th>Activo</th></tr>
-          </thead>
-          <tbody>
-            {metodos.map((m) => {
-              const mio = esOrganizador ? true : m.standId === standId
-              return (
-                <tr key={m.id} className={m.activo === false ? 'fila--apagada' : ''}>
-                  <td>
-                    <strong>{m.nombre}</strong>
-                    {m.deFabrica && <span className="etiqueta">de fábrica</span>}
-                    {m.ayuda && <div className="muted pequeno">{m.ayuda}</div>}
-                  </td>
-                  <td>{m.moneda}</td>
-                  <td className="muted pequeno">{m.standId ? (m.standId === standId ? 'Mi stand' : 'Un stand') : 'Toda la feria'}</td>
-                  <td><input type="checkbox" checked={m.daVuelto} disabled={!mio} aria-label="Efectivo" onChange={(e) => hacer(() => editarMetodoPago(m.id, { daVuelto: e.target.checked }), 'Método guardado.')} /></td>
-                  <td><input type="checkbox" checked={m.pideReferencia} disabled={!mio} aria-label="Pide referencia" onChange={(e) => hacer(() => editarMetodoPago(m.id, { pideReferencia: e.target.checked }), 'Método guardado.')} /></td>
-                  <td><input type="checkbox" checked={!!m.aDistancia} disabled={!mio} aria-label="Sale en el QR" onChange={(e) => hacer(() => editarMetodoPago(m.id, { aDistancia: e.target.checked }), 'Método guardado.')} /></td>
-                  <td><input type="checkbox" checked={m.activo !== false} disabled={!mio} aria-label="Activo" onChange={(e) => hacer(() => editarMetodoPago(m.id, { activo: e.target.checked }), e.target.checked ? 'Método activado.' : 'Método desactivado.')} /></td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="metodos-grilla">
+          {metodos.filter((m) => m.activo !== false).map((m) => (
+            <TarjetaMetodo
+              key={m.id}
+              metodo={m}
+              mio={esOrganizador || m.standId === standId}
+              standId={standId ?? null}
+              cuentas={cuentas}
+              hacer={hacer}
+            />
+          ))}
+        </div>
+        {metodos.some((m) => m.activo === false) && (
+          <details className="metodos-apagados">
+            <summary>Otros métodos (apagados): {metodos.filter((m) => m.activo === false).length}</summary>
+            <ul>
+              {metodos.filter((m) => m.activo === false).map((m) => (
+                <li key={m.id}>
+                  <span>
+                    <strong>{m.nombre}</strong> <span className="muted pequeno">{m.moneda}{m.ayuda && ` · ${m.ayuda}`}</span>
+                  </span>
+                  {(esOrganizador || m.standId === standId) ? (
+                    <button onClick={() => hacer(() => editarMetodoPago(m.id, { activo: true }), `${m.nombre} activado.`)}>Activar</button>
+                  ) : (
+                    <span className="muted pequeno">Lo activa el organizador</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <NuevoMetodo
           monedas={(activas.length ? activas.map((m) => m.codigo) : ['USD', 'BS'])}
           onCrear={(m) =>
@@ -260,5 +290,94 @@ function NuevoMetodo({
       )}
       <button className="primario" disabled={!nombre.trim()}>Agregar método</button>
     </form>
+  )
+}
+
+/** Un método de pago: dónde cae el dinero y cómo lo ve el comprador en el QR. */
+function TarjetaMetodo({
+  metodo: m,
+  mio,
+  standId,
+  cuentas,
+  hacer,
+}: {
+  metodo: MetodoPago
+  mio: boolean
+  standId: string | null
+  cuentas: Cuenta[]
+  hacer: (f: () => Promise<unknown>, texto: string) => Promise<void>
+}) {
+  const cuenta = cuentas.find((c) => c.metodos.includes(m.id)) ?? null
+  const opciones = cuentas.filter((c) => c.activa && (c.moneda === m.moneda || c.id === cuenta?.id))
+  const conDatos = !!cuenta && Object.values(cuenta.datosCobro ?? {}).some(Boolean)
+
+  /** Mueve el método de una cuenta a otra (PATCH de las dos cuentas). */
+  function caeEn(destinoId: string) {
+    const destino = cuentas.find((c) => c.id === destinoId) ?? null
+    hacer(async () => {
+      if (cuenta) await editarCuenta(cuenta.id, { metodos: cuenta.metodos.filter((x) => x !== m.id) })
+      if (destino) await editarCuenta(destino.id, { metodos: [...destino.metodos, m.id] })
+    }, destino ? `${m.nombre} ahora cae en «${destino.nombre}».` : `${m.nombre} ya no cae en ninguna cuenta.`)
+  }
+
+  const casilla = (campo: 'aDistancia' | 'daVuelto' | 'pideReferencia', texto: string, valor: boolean) => (
+    <label className={`interruptor-mini ${mio ? '' : 'interruptor-mini--fijo'}`}>
+      <input
+        type="checkbox"
+        checked={valor}
+        disabled={!mio}
+        onChange={(e) => hacer(() => editarMetodoPago(m.id, { [campo]: e.target.checked }), 'Método guardado.')}
+      />
+      {texto}
+    </label>
+  )
+
+  return (
+    <article className="metodo-tarjeta">
+      <header>
+        <div>
+          <strong>{m.nombre}</strong>
+          <span className="muted pequeno">
+            {m.moneda} · {m.standId ? (m.standId === standId ? 'Mi stand' : 'Un stand') : 'Toda la feria'}
+            {m.deFabrica && ' · de fábrica'}
+          </span>
+        </div>
+        {mio && (
+          <button className="enlace" onClick={() => hacer(() => editarMetodoPago(m.id, { activo: false }), `${m.nombre} apagado.`)}>
+            Apagar
+          </button>
+        )}
+      </header>
+      {m.ayuda && <p className="muted pequeno metodo-tarjeta__ayuda">{m.ayuda}</p>}
+      <div className="metodo-tarjeta__casillas">
+        {casilla('aDistancia', 'Sale en el QR', !!m.aDistancia)}
+        {casilla('daVuelto', 'Efectivo (da vuelto)', m.daVuelto)}
+        {casilla('pideReferencia', 'Pide referencia', m.pideReferencia)}
+      </div>
+      {standId && (
+        <label className="metodo-tarjeta__cae">
+          Cae en
+          <select value={cuenta?.id ?? ''} onChange={(e) => caeEn(e.target.value)}>
+            <option value="">— ninguna cuenta —</option>
+            {opciones.map((c) => (
+              <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {standId && !cuenta && <p className="aviso pequeno">Lo que se cobre así no se ve en ninguna cuenta.</p>}
+      {standId && m.aDistancia && (
+        <div className="metodo-tarjeta__comprador">
+          <span className="pequeno"><strong>Así lo ve el comprador</strong> en el QR:</span>
+          {conDatos ? (
+            <DatosCobroVista datos={cuenta!.datosCobro} />
+          ) : (
+            <p className="aviso pequeno">
+              {cuenta ? `«${cuenta.nombre}» no tiene datos de cobro: agrégalos con Editar en Cuentas.` : 'Elige una cuenta con datos de cobro.'}
+            </p>
+          )}
+        </div>
+      )}
+    </article>
   )
 }

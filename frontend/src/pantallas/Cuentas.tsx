@@ -34,6 +34,46 @@ const CAMPOS_COBRO: [keyof DatosCobro, string][] = [
   ['numeroCuenta', 'N.º de cuenta'],
 ]
 
+function Copiar({ texto }: { texto: string }) {
+  const [hecho, setHecho] = useState(false)
+  return (
+    <button
+      type="button"
+      className="copiar"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(texto)
+        } catch {
+          // sin permiso: el texto está a la vista
+        }
+        setHecho(true)
+        setTimeout(() => setHecho(false), 1400)
+      }}
+    >
+      {hecho ? 'Copiado' : 'Copiar'}
+    </button>
+  )
+}
+
+/** Datos de cobro de una cuenta (banco, teléfono, cédula…), cada uno con Copiar. */
+export function DatosCobroVista({ datos }: { datos: DatosCobro | null | undefined }) {
+  const filas = CAMPOS_COBRO.filter(([k]) => datos?.[k])
+  if (!datos || !filas.length) return null
+  return (
+    <dl className="datos-cobro">
+      {filas.map(([k, etiqueta]) => (
+        <div key={k}>
+          <dt>{etiqueta}</dt>
+          <dd>
+            <span>{datos[k]}</span>
+            <Copiar texto={String(datos[k])} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 /** Organizador: total de cada stand; al tocar uno se ven sus cuentas. */
 export function CuentasFeria({ config }: { config: Config | null }) {
   const [resumen, setResumen] = useState<ResumenCuentas | null>(null)
@@ -123,12 +163,22 @@ export function Cuentas({ standId, config }: { standId: string; config: Config |
   if (error && !datos) return <p className="error">{error}</p>
   if (!datos) return <p className="muted">Cargando cuentas…</p>
 
+  const activas = datos.cuentas.filter((c) => c.activa)
+  const efectivoUsd = activas.filter((c) => c.esEfectivo).reduce((s, c) => s + c.saldoUsd, 0)
+  const bancosUsd = activas.filter((c) => !c.esEfectivo).reduce((s, c) => s + c.saldoUsd, 0)
+  // /config solo trae los métodos activos: los demás de la cuenta van atenuados.
+  const metodoActivo = (id: string) => config?.metodosPago.find((m) => m.id === id)
+  const libroDe = datos.cuentas.find((c) => c.id === abierta) ?? null
+
   return (
     <div className="pantalla cuentas">
       <div className="cuentas__arriba">
         <div className="cifra cuentas__total">
           <span className="muted pequeno">Total general</span>
           <strong>{usd(datos.totalUsd)}</strong>
+          <span className="muted pequeno">
+            Efectivo en caja <b>{usd(efectivoUsd)}</b> · En bancos <b>{usd(bancosUsd)}</b>
+          </span>
           <span className="muted pequeno">todas las cuentas pasadas a $ con la tasa del día</span>
         </div>
         <button className="primario" onClick={() => setAccion({ tipo: 'editar', cuenta: null })}>Nueva cuenta</button>
@@ -149,6 +199,7 @@ export function Cuentas({ standId, config }: { standId: string; config: Config |
       ))}
       {error && <p className="error">{error}</p>}
 
+      <div className={`cuentas__cuerpo ${libroDe ? 'cuentas__cuerpo--libro' : ''}`}>
       <div className="cuentas__grilla">
         {datos.cuentas.map((c) => (
           <article key={c.id} className={`tarjeta cuenta ${c.activa ? '' : 'cuenta--inactiva'} ${abierta === c.id ? 'cuenta--abierta' : ''}`}>
@@ -171,12 +222,21 @@ export function Cuentas({ standId, config }: { standId: string; config: Config |
               <span className="cuenta__sale">Salió {enMoneda(c.salidas, c.moneda)}</span>
             </div>
             <div className="cuenta__metodos">
-              {c.nombresMetodos.length ? (
-                c.nombresMetodos.map((m) => <span key={m} className="etiqueta">{m}</span>)
+              {c.metodos.length ? (
+                c.metodos.map((id, i) => {
+                  const m = metodoActivo(id)
+                  const nombre = m?.nombre ?? c.nombresMetodos[i] ?? id
+                  return config && !m ? (
+                    <span key={id} className="etiqueta etiqueta--apagada" title="Método apagado">{nombre}</span>
+                  ) : (
+                    <span key={id} className="etiqueta">{nombre}</span>
+                  )
+                })
               ) : (
                 <span className="muted pequeno">Ningún método cae aquí</span>
               )}
             </div>
+            <DatosCobroVista datos={c.datosCobro} />
             <div className="cuenta__acciones">
               <button onClick={() => setAccion({ tipo: 'ingreso', cuenta: c })}>Ingreso</button>
               <button onClick={() => setAccion({ tipo: 'retiro', cuenta: c })}>Retiro</button>
@@ -187,9 +247,23 @@ export function Cuentas({ standId, config }: { standId: string; config: Config |
                 {abierta === c.id ? 'Ocultar movimientos' : 'Movimientos'}
               </button>
             </div>
-            {abierta === c.id && <Libro cuentaId={c.id} moneda={c.moneda} onCambio={cargar} />}
           </article>
         ))}
+      </div>
+      {libroDe && (
+        <aside className="tarjeta cuentas__libro">
+          <header className="cuentas__libro-cabeza">
+            <div>
+              <span className="muted pequeno">Movimientos</span>
+              <h3>{libroDe.nombre}</h3>
+            </div>
+            <button aria-label="Cerrar movimientos" onClick={() => setAbierta(null)}>
+              <Icono nombre="cerrar" tam={16} />
+            </button>
+          </header>
+          <Libro key={libroDe.id} cuentaId={libroDe.id} moneda={libroDe.moneda} onCambio={cargar} />
+        </aside>
+      )}
       </div>
 
       {accion && (
