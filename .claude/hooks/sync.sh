@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Hook de coordinación: muestra a este Claude lo que hicieron los otros dos.
-# Lo que se imprime aquí entra al contexto de Claude.
+# Hook de coordinación: muestra lo que hicieron los otros dos integrantes.
+# Lo que se imprime aquí se muestra al asistente de esta sesión.
 #   sync.sh inicio  -> al abrir sesión (estado completo)
 #   sync.sh         -> antes de cada mensaje (solo novedades)
 # Nunca bloquea: siempre sale con 0.

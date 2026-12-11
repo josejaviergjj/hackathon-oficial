@@ -1,8 +1,8 @@
 # Proyecto de hackathon (equipo de 3, 4 horas)
 
-Somos 3 personas, cada una con su propio Claude Code, trabajando en el MISMO repo.
+Somos 3 personas, cada una con su propio asistente, trabajando en el MISMO repo.
 Este repo es la memoria compartida: lo que no está aquí (en código, CONTRATO.md,
-ESTADO.md o en los Issues) los otros Claudes NO lo saben.
+ESTADO.md o en los Issues) los otros asistentes NO lo saben.
 
 ## Qué estamos construyendo
 <!-- Rellenar en los primeros 20 minutos: 2-3 frases sobre la idea y el flujo del demo -->
@@ -26,7 +26,7 @@ El capitán (José Javier) decide cuando haya dudas de alcance o prioridades.
 
 Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
 
-## Reglas para cada Claude
+## Reglas para cada asistente
 1. **Solo edita las carpetas de tu rol.** Si necesitas un cambio en otra carpeta,
    crea un Issue (`gh issue create --label <rol>`) en vez de tocarla.
 2. **CONTRATO.md manda.** El frontend consume y el backend implementa exactamente
@@ -44,8 +44,8 @@ Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
    y revisa si cambió CONTRATO.md antes de seguir.
 7. Trabajamos todos sobre `main` (no hay tiempo para ramas largas). Como cada uno
    tiene sus carpetas, no debería haber conflictos.
-8. **Commits sin co-autor:** no añadas la línea `Co-Authored-By: Claude` (ni
-   ninguna otra firma de IA) en los mensajes de commit ni en los PR. Cada commit
+8. **Commits limpios:** no añadas líneas `Co-Authored-By` ni firmas automáticas
+   en los mensajes de commit ni en los PR. Cada commit
    va solo a nombre de la persona, desde su cuenta (regla de la hackathon).
 
 ## Cómo correr el proyecto

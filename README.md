@@ -1,23 +1,32 @@
-# Hackathon: equipo de 3 + Claude Code
+# Hackathon — Hello World; Cup 2026
 
-## Para empezar (cada integrante)
-1. `git clone <url-del-repo>` y entra a la carpeta.
-2. Abre Claude Code **dentro de esa carpeta** (debe estar conectado `gh`: `gh auth login`).
-3. Primer mensaje a tu Claude: *"Soy el rol FRONTEND (o BACKEND / INTEGRADOR). Lee CLAUDE.md."*
+Proyecto del equipo para la Hello World; Cup 2026 (UNET).
 
-## Cómo se enteran los Claudes de lo que hacen los otros
-- `CLAUDE.md`: reglas, stack y dueños de carpetas (Claude lo lee solo).
-- `CONTRATO.md`: la API que une frontend y backend.
-- `ESTADO.md`: bitácora de avances.
-- **Issues de GitHub**: tablero de tareas (`gh issue list`).
-- **Hook** en `.claude/settings.json`: antes de cada mensaje hace `git fetch` y le
-  muestra a tu Claude los commits nuevos de los demás. Al abrir sesión le muestra
-  además ESTADO.md y los Issues abiertos.
+- Demo (frontend): _por publicar_
+- API (backend): https://hackathon-backend-ln8b.onrender.com/api
+
+## Equipo
+| Persona | Rol |
+|---|---|
+| Diego (`diegobautista2c-collab`) | Frontend |
+| José Javier (`josejaviergjj`) | Backend · capitán |
+| Charlin (`charlincharlin`) | Integración, deploy y presentación |
+
+## Correr en local
+```bash
+# Backend  -> http://localhost:3001/api
+cd backend && npm install && npm run dev
+
+# Frontend -> http://localhost:5173
+cd frontend && npm install && npm run dev
+```
 
 ## Estructura
 ```
-/frontend   -> rol frontend
-/backend    -> rol backend
-/shared     -> tipos compartidos (integrador)
-CONTRATO.md -> integrador (todos lo leen)
+/frontend    React + Vite + TypeScript
+/backend     Node + Express + TypeScript
+/shared      tipos compartidos
+/docs        deploy y presentación
+CONTRATO.md  API entre frontend y backend
+ESTADO.md    bitácora del equipo
 ```
