@@ -247,7 +247,8 @@ export interface MontoPorMetodo {
   monto: number
 }
 export interface Alerta {
-  ventaId: string
+  ventaId: string | null
+  pedidoId?: string
   standId?: string
   codigo: string
   detalle: string

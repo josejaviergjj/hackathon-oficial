@@ -81,10 +81,14 @@ function Alertas({ alertas }: { alertas: Alerta[] }) {
     <section className="tarjeta rechazadas">
       <h3>Alertas</h3>
       <ul>
-        {alertas.map((a) => (
-          <li key={a.ventaId + a.codigo}>
+        {alertas.map((a, i) => (
+          <li key={`${a.ventaId ?? a.pedidoId ?? i}-${a.codigo}`}>
             {NOMBRE_ALERTA[a.codigo] ?? a.codigo}: {a.detalle}
-            <span className="muted pequeno"> (venta {a.ventaId.slice(0, 8)})</span>
+            {a.ventaId ? (
+              <span className="muted pequeno"> (venta {a.ventaId.slice(0, 8)})</span>
+            ) : a.pedidoId ? (
+              <span className="muted pequeno"> (pedido {a.pedidoId})</span>
+            ) : null}
           </li>
         ))}
       </ul>
