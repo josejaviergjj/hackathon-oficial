@@ -78,7 +78,9 @@ def cambiar(usuario: Usuario, stand_id: str, cambios: dict) -> dict:
         guardada = db["catalogos_web"].setdefault(stand_id, {})
         for campo, valor in cambios.items():
             if campo in ("diseno", "redes") and valor is not None:
-                guardada[campo] = {**guardada.get(campo, {}), **{k: v for k, v in valor.items() if v is not None}}
+                # null en un campo = quitarlo (vuelve al valor del tema, o se borra la red social)
+                mezcla = {**guardada.get(campo, {}), **valor}
+                guardada[campo] = {k: v for k, v in mezcla.items() if v is not None and v != ""}
             else:
                 guardada[campo] = valor
     return configuracion(stand_id)
