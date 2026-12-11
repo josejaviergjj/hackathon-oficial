@@ -31,7 +31,7 @@ from app.db.almacen import TABLAS, almacen
 VERSION = 1
 #: Configuración: manda el respaldo. Del servidor solo entra lo creado DESPUÉS del
 #: reinicio (lo que no es de la semilla); si no, volvería lo que el organizador borró.
-CONFIGURACION = ("usuarios", "stands", "listas", "productos", "catalogos_web", "programas")
+CONFIGURACION = ("usuarios", "stands", "listas", "productos", "catalogos_web", "programas", "monedas", "metodos")
 #: Movimientos: se suma todo lo que el servidor tiene y el respaldo no.
 MOVIMIENTOS = tuple(t for t in TABLAS if t not in CONFIGURACION and t != "contadores")
 

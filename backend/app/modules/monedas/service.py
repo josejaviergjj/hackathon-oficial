@@ -1,0 +1,223 @@
+"""
+Monedas y métodos de pago que el organizador configura.
+
+═══════════════════════════════════════════════════════════════════════════════
+ MONEDAS
+═══════════════════════════════════════════════════════════════════════════════
+Todo se lleva en USD. Cada moneda dice cuántas unidades suyas vale 1 $ (`porUsd`):
+
+    USD   1            (la base, fija)
+    BS    tasa BCV     (la del módulo tasa: automática o la que fije el organizador)
+    EUR   0,92         (las demás las fija el organizador)
+    COP   4000
+
+Un monto pasa a $ dividiendo entre su `porUsd`. Para quien piensa en bolívares
+también se devuelve `enBs` (cuántos Bs vale 1 unidad), y al crear o editar una
+moneda se puede mandar `enBs` en vez de `porUsd`.
+
+Cada venta congela las tasas de TODAS sus monedas (`venta.tasas`): si mañana
+cambia el euro, el reporte de hoy no cambia.
+
+═══════════════════════════════════════════════════════════════════════════════
+ MÉTODOS DE PAGO
+═══════════════════════════════════════════════════════════════════════════════
+Cada método cobra en UNA moneda. `daVuelto` = es efectivo (entra al cajón y
+puede dar vuelto); `pideReferencia` = trae número de comprobante (pago móvil,
+Zelle…) y se vigila que no se repita. Los hay generales (del organizador, para
+todos los stands) y propios de un stand (`standId`).
+
+Los tres de siempre (efectivo_bs, divisas, pago_movil) vienen de fábrica, así
+que los datos viejos siguen funcionando sin migrar nada. No se borran: se
+desactivan (`activo: false`), porque hay ventas que los nombran.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.core.deps import Usuario, exigir_acceso_al_stand
+from app.core.errores import ErrorDeNegocio, SinPermiso
+from app.db.almacen import almacen
+
+BASE = ("USD", "BS")
+
+MONEDAS_DE_FABRICA = {
+    "USD": {"codigo": "USD", "nombre": "Dólar", "simbolo": "$", "decimales": 2, "activa": True},
+    "BS": {"codigo": "BS", "nombre": "Bolívar", "simbolo": "Bs", "decimales": 2, "activa": True},
+}
+
+METODOS_DE_FABRICA = {
+    "efectivo_bs": {"id": "efectivo_bs", "nombre": "Efectivo Bs", "moneda": "BS", "daVuelto": True,
+                    "pideReferencia": False, "activo": True, "standId": None},
+    "divisas": {"id": "divisas", "nombre": "Divisas ($)", "moneda": "USD", "daVuelto": True,
+                "pideReferencia": False, "activo": True, "standId": None},
+    "pago_movil": {"id": "pago_movil", "nombre": "Pago móvil", "moneda": "BS", "daVuelto": False,
+                   "pideReferencia": True, "activo": True, "standId": None},
+}
+
+
+# ─── Lectura (sirven con el candado ya puesto: el candado es reentrante) ─────
+
+def _bs_por_usd(db: dict) -> float:
+    return float((db.get("tasa") or {}).get("bsPorUsd") or 0) or 1.0
+
+
+def todas_las_monedas(db: dict) -> dict[str, dict]:
+    """Todas (activas o no) con su tasa de ahora."""
+    bs = _bs_por_usd(db)
+    monedas = {c: dict(m) for c, m in MONEDAS_DE_FABRICA.items()}
+    for codigo, guardada in (db.get("monedas") or {}).items():
+        monedas[codigo] = {**monedas.get(codigo, {}), **guardada}
+    monedas["USD"]["porUsd"] = 1.0
+    monedas["BS"]["porUsd"] = bs
+    for m in monedas.values():
+        m["enBs"] = round(bs / m["porUsd"], 6)
+        m["base"] = m["codigo"] in BASE
+    return monedas
+
+
+def tasas_actuales(db: dict) -> dict[str, float]:
+    return {c: m["porUsd"] for c, m in todas_las_monedas(db).items() if m["activa"]}
+
+
+def todos_los_metodos(db: dict) -> dict[str, dict]:
+    metodos = {i: dict(m) for i, m in METODOS_DE_FABRICA.items()}
+    for id_metodo, guardado in (db.get("metodos") or {}).items():
+        metodos[id_metodo] = {**metodos.get(id_metodo, {}), **guardado}
+    return metodos
+
+
+def metodo(id_metodo: str) -> dict | None:
+    with almacen.leer() as db:
+        return todos_los_metodos(db).get(id_metodo)
+
+
+def es_efectivo(id_metodo: str) -> bool:
+    m = metodo(id_metodo)
+    return bool(m and m["daVuelto"])
+
+
+def metodos_del_stand(db: dict, stand_id: str | None, *, incluir_inactivos: bool = False) -> list[dict]:
+    """Los generales + los de ese stand. Sin stand: solo los generales (o todos, para el organizador)."""
+    activas = {c for c, m in todas_las_monedas(db).items() if m["activa"]}
+    salida = []
+    for m in todos_los_metodos(db).values():
+        if m["standId"] not in (None, stand_id):
+            continue
+        if not incluir_inactivos and (not m["activo"] or m["moneda"] not in activas):
+            continue
+        salida.append(m)
+    return sorted(salida, key=lambda m: (m["standId"] is not None, m["nombre"]))
+
+
+def configuracion(stand_id: str | None = None) -> dict:
+    """Lo que la caja necesita para cobrar. `monedas` sigue siendo la lista de códigos."""
+    with almacen.leer() as db:
+        monedas = [m for m in todas_las_monedas(db).values() if m["activa"]]
+        return {"monedas": [m["codigo"] for m in monedas], "monedasDetalle": monedas,
+                "tasas": {m["codigo"]: m["porUsd"] for m in monedas},
+                "metodosPago": metodos_del_stand(db, stand_id)}
+
+
+def listar_monedas(incluir_inactivas: bool = True) -> list[dict]:
+    with almacen.leer() as db:
+        monedas = list(todas_las_monedas(db).values())
+    return [m for m in monedas if incluir_inactivas or m["activa"]]
+
+
+# ─── Monedas (solo el organizador) ──────────────────────────────────────────
+
+def _tasa_de(datos: dict, db: dict) -> float | None:
+    if datos.get("porUsd"):
+        return float(datos["porUsd"])
+    if datos.get("enBs"):
+        return _bs_por_usd(db) / float(datos["enBs"])
+    return None
+
+
+def crear_moneda(datos: dict) -> dict:
+    codigo = datos["codigo"].strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,6}", codigo):
+        raise ErrorDeNegocio("El código de la moneda va en 2 a 6 letras o números (EUR, COP, USDT).", "MONEDA_INVALIDA")
+    with almacen.transaccion() as db:
+        if codigo in todas_las_monedas(db):
+            raise ErrorDeNegocio(f"Ya existe la moneda {codigo}.", "MONEDA_REPETIDA", 409)
+        tasa = _tasa_de(datos, db)
+        if not tasa:
+            raise ErrorDeNegocio("Indica cuánto vale: porUsd (unidades por 1 $) o enBs.", "MONEDA_INVALIDA")
+        db.setdefault("monedas", {})[codigo] = {
+            "codigo": codigo, "nombre": datos["nombre"].strip(), "simbolo": datos["simbolo"].strip(),
+            "decimales": datos.get("decimales", 2), "activa": datos.get("activa", True), "porUsd": round(tasa, 6)}
+        return todas_las_monedas(db)[codigo]
+
+
+def editar_moneda(codigo: str, datos: dict) -> dict:
+    codigo = codigo.upper()
+    with almacen.transaccion() as db:
+        monedas = todas_las_monedas(db)
+        if codigo not in monedas:
+            raise ErrorDeNegocio("Esa moneda no existe.", "NO_ENCONTRADO", 404)
+        cambios = {k: v.strip() if isinstance(v, str) else v
+                   for k, v in datos.items() if k in ("nombre", "simbolo", "decimales", "activa") and v is not None}
+        tasa = _tasa_de(datos, db)
+        if codigo in BASE:
+            if tasa or cambios.get("activa") is False:
+                raise ErrorDeNegocio("El dólar y el bolívar son la base: no se desactivan y la tasa del "
+                                     "bolívar se cambia en /tasa.", "MONEDA_BASE", 409)
+        elif tasa:
+            cambios["porUsd"] = round(tasa, 6)
+        guardada = db.setdefault("monedas", {}).setdefault(codigo, {"codigo": codigo})
+        guardada.update(cambios)
+        return todas_las_monedas(db)[codigo]
+
+
+# ─── Métodos de pago ────────────────────────────────────────────────────────
+
+def _puede_tocar(usuario: Usuario, stand_id: str | None) -> None:
+    if stand_id is None:
+        if usuario["rol"] != "organizador":
+            raise SinPermiso("Los métodos generales los crea el organizador. Crea uno para tu stand.")
+    else:
+        exigir_acceso_al_stand(usuario, stand_id)
+
+
+def crear_metodo(usuario: Usuario, datos: dict) -> dict:
+    stand_id = datos.get("standId")
+    if usuario["rol"] != "organizador" and stand_id is None:
+        stand_id = usuario.get("standId")  # el emprendedor crea para su stand
+    _puede_tocar(usuario, stand_id)
+    base = re.sub(r"[^a-z0-9]+", "_", datos["nombre"].lower()).strip("_")[:24] or "metodo"
+    with almacen.transaccion() as db:
+        if stand_id and stand_id not in db["stands"]:
+            raise ErrorDeNegocio("Ese stand no existe.", "NO_ENCONTRADO", 404)
+        moneda = datos["moneda"].strip().upper()
+        if moneda not in todas_las_monedas(db):
+            raise ErrorDeNegocio(f"La moneda {moneda} no existe: créala primero.", "MONEDA_INVALIDA")
+        existentes = todos_los_metodos(db)
+        id_metodo, n = base, 2
+        while id_metodo in existentes:
+            id_metodo, n = f"{base}_{n}", n + 1
+        nuevo = {"id": id_metodo, "nombre": datos["nombre"].strip(), "moneda": moneda,
+                 "daVuelto": bool(datos.get("daVuelto")), "pideReferencia": bool(datos.get("pideReferencia")),
+                 "activo": datos.get("activo", True), "standId": stand_id}
+        db.setdefault("metodos", {})[id_metodo] = nuevo
+        return dict(nuevo)
+
+
+def editar_metodo(usuario: Usuario, id_metodo: str, datos: dict) -> dict:
+    with almacen.transaccion() as db:
+        actual = todos_los_metodos(db).get(id_metodo)
+        if not actual:
+            raise ErrorDeNegocio("Ese método de pago no existe.", "NO_ENCONTRADO", 404)
+        _puede_tocar(usuario, actual["standId"])
+        cambios = {k: v for k, v in datos.items()
+                   if k in ("nombre", "daVuelto", "pideReferencia", "activo") and v is not None}
+        if datos.get("moneda"):
+            # Cambiar la moneda de un método ya usado desordenaría los reportes: mejor crear otro.
+            raise ErrorDeNegocio("La moneda de un método no se cambia: crea otro método y desactiva este.",
+                                 "METODO_INVALIDO", 409)
+        if isinstance(cambios.get("nombre"), str):
+            cambios["nombre"] = cambios["nombre"].strip()
+        guardado = db.setdefault("metodos", {}).setdefault(id_metodo, {})
+        guardado.update(cambios)
+        return todos_los_metodos(db)[id_metodo]

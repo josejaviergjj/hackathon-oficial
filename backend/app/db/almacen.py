@@ -21,7 +21,7 @@ from app.core.config import ARCHIVO_DATOS
 
 TABLAS = ("usuarios", "stands", "listas", "productos", "ventas", "rechazadas", "catalogos_web", "cajas", "pedidos", "contadores",
           "programas", "tarjetas", "llaves", "premios",
-          "dispositivos", "sincronizaciones")
+          "dispositivos", "sincronizaciones", "monedas", "metodos")
 
 
 def _vacio() -> dict[str, Any]:
