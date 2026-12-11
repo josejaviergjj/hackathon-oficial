@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError, getConfig, getTasa, getYo, setToken } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
+import { Caja } from './pantallas/Caja'
 import { Login } from './pantallas/Login'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
@@ -90,7 +91,11 @@ function App() {
 
       <main className="contenido">
         {!config && <p className="muted">Cargando configuración…</p>}
-        <p className="muted">Pantalla «{menu.find((m) => m.id === actual)?.texto}» en construcción.</p>
+        {actual === 'caja' && usuario.standId ? (
+          <Caja standId={usuario.standId} tasa={tasa} config={config} />
+        ) : (
+          <p className="muted">Pantalla «{menu.find((m) => m.id === actual)?.texto}» en construcción.</p>
+        )}
       </main>
     </div>
   )

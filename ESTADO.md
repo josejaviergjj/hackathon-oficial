@@ -19,3 +19,4 @@ Una línea por avance, al final del archivo. Formato:
 - [12:11] [back] contrato: tasa automática del BCV (con modo manual) y listas de precios por stand. Ya funcionan en el backend: login, tasa, stands, productos y listas.
 - [12:12] [front] #3 listo: login, sesión guardada en el navegador (sigue abierta sin internet), menú por rol y GET /config guardado. Para lo que el backend aún no tenga (ventas, reportes): interruptor "Datos falsos" en el login (src/mock.ts).
 - [12:15] [back] Backend completo según CONTRATO.md: ventas con vuelto mixto, POST /ventas/sincronizar (sin duplicar ni vender dos veces el último), reportes y catálogo público. Prueben en local con http://localhost:3001/docs. Falta: pasar Render a Python.
+- [12:15] [front] #4 listo: caja con grilla de productos (precio en $ y Bs con la tasa), carrito que no pasa del stock, listas de precios (Detal/Mayor) y POST /ventas con id de crypto.randomUUID() creado al pulsar Cobrar.

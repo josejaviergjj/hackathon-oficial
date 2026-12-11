@@ -154,3 +154,131 @@ h3 {
   max-width: 1200px;
   margin: 0 auto;
 }
+
+.fila {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.fila > * {
+  flex: 1;
+}
+.aviso {
+  color: var(--warn);
+}
+button.grande {
+  width: 100%;
+  padding: 0.8rem;
+  font-size: 1.1rem;
+}
+
+.chips {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.chips button {
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+}
+.chips button.activo {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* ---------- Caja ---------- */
+.caja {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 800px) {
+  .caja {
+    grid-template-columns: 1fr;
+  }
+}
+
+.grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+.producto {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  justify-items: center;
+  text-align: center;
+  padding: 0.9rem 0.6rem;
+  border-radius: 14px;
+}
+.producto--elegido {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.producto__emoji {
+  font-size: 2.2rem;
+}
+.producto__nombre {
+  font-weight: 600;
+  line-height: 1.2;
+}
+.producto__precio {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.producto__cuenta {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.carrito {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.carrito h2 {
+  margin: 0;
+}
+.linea {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.linea__cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.linea__cantidad button {
+  padding: 0.1rem 0.55rem;
+}
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  font-size: 1.2rem;
+  text-align: right;
+}
+
+.cobro {
+  display: grid;
+  gap: 0.6rem;
+}

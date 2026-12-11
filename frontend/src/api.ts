@@ -6,6 +6,7 @@ import { CLAVES, guardar, leer } from './almacenLocal'
 import { responderFalso } from './mock'
 import type {
   Config,
+  ListaPrecios,
   Producto,
   ReporteGeneral,
   ReporteStand,
@@ -104,16 +105,29 @@ export const getYo = () => request<Usuario>('GET', '/auth/yo')
 
 export const getTasa = () => request<Tasa>('GET', '/tasa')
 export const putTasa = (bsPorUsd: number) => request<Tasa>('PUT', '/tasa', { bsPorUsd })
+export const tasaAutomatica = () => request<Tasa>('POST', '/tasa/automatica')
 
 export const getStands = () => request<Stand[]>('GET', '/stands')
 export const crearStand = (nombre: string, usuario: string) =>
   request<Stand>('POST', '/stands', { nombre, usuario })
 
+export const getStand = (standId: string) => request<Stand>('GET', `/stands/${standId}`)
+
+export const getListas = (standId: string) =>
+  request<ListaPrecios[]>('GET', `/stands/${standId}/listas`)
+export const crearLista = (standId: string, nombre: string) =>
+  request<ListaPrecios>('POST', `/stands/${standId}/listas`, { nombre })
+export const borrarLista = (id: string) => request<null>('DELETE', `/listas/${id}`)
+
 export const getProductos = (standId: string) =>
   request<Producto[]>('GET', `/stands/${standId}/productos`)
 export const crearProducto = (standId: string, p: Omit<Producto, 'id' | 'standId'>) =>
   request<Producto>('POST', `/stands/${standId}/productos`, p)
-export const editarProducto = (id: string, cambios: Partial<Omit<Producto, 'id' | 'standId'>>) =>
+/** En `precios`, un valor null quita el precio de esa lista. */
+export type CambiosProducto = Partial<Omit<Producto, 'id' | 'standId' | 'precios'>> & {
+  precios?: Record<string, number | null>
+}
+export const editarProducto = (id: string, cambios: CambiosProducto) =>
   request<Producto>('PATCH', `/productos/${id}`, cambios)
 export const borrarProducto = (id: string) => request<null>('DELETE', `/productos/${id}`)
 

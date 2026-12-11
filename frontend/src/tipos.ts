@@ -22,10 +22,21 @@ export interface Producto {
   precioUsd: number
   stock: number
   emoji: string
+  /** {listaId: precio USD}. Si la lista no está, se usa precioUsd. */
+  precios: Record<string, number>
+}
+/** La lista base tiene id "base" ("Detal") y es el precioUsd del producto. */
+export interface ListaPrecios {
+  id: string
+  nombre: string
+  base: boolean
+  standId?: string
 }
 export interface Tasa {
   bsPorUsd: number
   actualizadaEn: string
+  modo: 'automatica' | 'manual'
+  fuente: string
 }
 
 export interface ItemVenta {
@@ -55,6 +66,7 @@ export interface VentaNueva {
   standId: string
   hechaEn: string
   tasa: number
+  listaId?: string
   items: ItemVenta[]
   pagos: Pago[]
   vuelto: ParteVuelto[]

@@ -5,10 +5,12 @@
 
 import { CLAVES, guardar, leer } from './almacenLocal'
 import { diaVenezuela, r2 } from './formato'
+import { LISTA_BASE, precioDe } from './precios'
 import type {
   Alerta,
   Config,
   LineaVenta,
+  ListaPrecios,
   MontoPorMetodo,
   Producto,
   ReporteGeneral,
@@ -26,6 +28,7 @@ interface Db {
   tasa: Tasa
   usuarios: UsuarioDb[]
   stands: Stand[]
+  listas: ListaPrecios[]
   productos: Producto[]
   ventas: Venta[]
 }
@@ -40,11 +43,12 @@ const CONFIG: Config = {
 }
 
 function semilla(): Db {
-  const p = (id: string, standId: string, nombre: string, precioUsd: number, stock: number, emoji: string): Producto => ({
-    id, standId, nombre, precioUsd, stock, emoji,
+  const p = (id: string, standId: string, nombre: string, precioUsd: number, stock: number, emoji: string, precios: Record<string, number> = {}): Producto => ({
+    id, standId, nombre, precioUsd, stock, emoji, precios,
   })
   return {
-    tasa: { bsPorUsd: 52.5, actualizadaEn: new Date().toISOString() },
+    tasa: { bsPorUsd: 52.5, actualizadaEn: new Date().toISOString(), modo: 'automatica', fuente: 'BCV (falso)' },
+    listas: [{ id: 'l-mayor', nombre: 'Mayor', base: false, standId: 'st-arepas' }],
     usuarios: [
       { id: 'u-admin', nombre: 'Organización de la feria', usuario: 'admin', rol: 'organizador', standId: null, clave: '1234' },
       { id: 'u-arepas', nombre: 'Carmen Rivas', usuario: 'arepas', rol: 'emprendedor', standId: 'st-arepas', clave: '1234' },
@@ -55,9 +59,9 @@ function semilla(): Db {
       { id: 'st-cafe', nombre: 'Café de la Montaña', emprendedor: 'Luis Méndez' },
     ],
     productos: [
-      p('p-reina', 'st-arepas', 'Arepa reina pepiada', 3.5, 20, '🫓'),
+      p('p-reina', 'st-arepas', 'Arepa reina pepiada', 3.5, 20, '🫓', { 'l-mayor': 3 }),
       p('p-pabellon', 'st-arepas', 'Arepa pabellón', 4.0, 15, '🫓'),
-      p('p-tequenos', 'st-arepas', 'Tequeños (6)', 2.5, 30, '🧀'),
+      p('p-tequenos', 'st-arepas', 'Tequeños (6)', 2.5, 30, '🧀', { 'l-mayor': 2 }),
       p('p-malta', 'st-arepas', 'Malta', 1.0, 24, '🥤'),
       p('p-guayoyo', 'st-cafe', 'Guayoyo', 1.0, 50, '☕'),
       p('p-marron', 'st-cafe', 'Marrón grande', 1.5, 40, '☕'),
@@ -114,12 +118,13 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
     const prod = db.productos.find((p) => p.id === item.productoId && p.standId === v.standId)
     if (!prod) throw new Fallo(404, 'NO_ENCONTRADO', 'Producto no existe.')
     if (prod.stock < item.cantidad) throw new Fallo(409, 'SIN_STOCK', `Ya no quedan ${prod.nombre}`)
+    const precio = precioDe(prod, v.listaId)
     lineas.push({
       productoId: prod.id,
       nombre: prod.nombre,
-      precioUsd: prod.precioUsd,
+      precioUsd: precio,
       cantidad: item.cantidad,
-      subtotalUsd: r2(prod.precioUsd * item.cantidad),
+      subtotalUsd: r2(precio * item.cantidad),
     })
   }
   const totalUsd = r2(lineas.reduce((s, l) => s + l.subtotalUsd, 0))
@@ -239,7 +244,12 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
   if (es('PUT', '/tasa')) {
     soloOrganizador(u)
     if (!(cuerpo?.bsPorUsd > 0)) throw new Fallo(400, 'DATOS_INVALIDOS', 'La tasa debe ser mayor que 0.')
-    db.tasa = { bsPorUsd: Number(cuerpo.bsPorUsd), actualizadaEn: new Date().toISOString() }
+    db.tasa = { bsPorUsd: Number(cuerpo.bsPorUsd), actualizadaEn: new Date().toISOString(), modo: 'manual', fuente: 'manual' }
+    return ok(db.tasa)
+  }
+  if (es('POST', '/tasa/automatica')) {
+    soloOrganizador(u)
+    db.tasa = { bsPorUsd: r2(52 + Math.random()), actualizadaEn: new Date().toISOString(), modo: 'automatica', fuente: 'BCV (falso)' }
     return ok(db.tasa)
   }
   if (es('GET', '/stands'))
@@ -255,6 +265,36 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     db.usuarios.push({ id: `u-${usuario}`, nombre, usuario, rol: 'emprendedor', standId: stand.id, clave: '1234' })
     return ok(stand, 201)
   }
+  if (es('GET', '/stands/:id')) {
+    puedeVerStand(u, partes[1])
+    const stand = db.stands.find((s) => s.id === partes[1])
+    if (!stand) throw new Fallo(404, 'NO_ENCONTRADO', 'Stand no existe.')
+    return ok(stand)
+  }
+  if (es('GET', '/stands/:id/listas')) {
+    puedeVerStand(u, partes[1])
+    return ok([LISTA_BASE, ...db.listas.filter((l) => l.standId === partes[1])])
+  }
+  if (es('POST', '/stands/:id/listas')) {
+    puedeVerStand(u, partes[1])
+    const nombre = String(cuerpo?.nombre ?? '').trim()
+    if (!nombre) throw new Fallo(400, 'DATOS_INVALIDOS', 'Falta el nombre.')
+    const delStand = db.listas.filter((l) => l.standId === partes[1])
+    if (nombre.toLowerCase() === 'detal' || delStand.some((l) => l.nombre.toLowerCase() === nombre.toLowerCase()))
+      throw new Fallo(409, 'LISTA_REPETIDA', 'Ya hay una lista con ese nombre.')
+    if (delStand.length >= 7) throw new Fallo(400, 'DEMASIADAS_LISTAS', 'Máximo 8 listas por stand.')
+    const lista: ListaPrecios = { id: `l-${crypto.randomUUID().slice(0, 8)}`, nombre, base: false, standId: partes[1] }
+    db.listas.push(lista)
+    return ok(lista, 201)
+  }
+  if (es('DELETE', '/listas/:id')) {
+    const lista = db.listas.find((l) => l.id === partes[1])
+    if (!lista) throw new Fallo(404, 'NO_ENCONTRADO', 'Lista no existe.')
+    puedeVerStand(u, lista.standId!)
+    db.listas = db.listas.filter((l) => l.id !== lista.id)
+    for (const p of db.productos) delete p.precios[lista.id]
+    return ok(null, 204)
+  }
   if (es('GET', '/stands/:id/productos')) {
     puedeVerStand(u, partes[1])
     return ok(db.productos.filter((p) => p.standId === partes[1]))
@@ -268,6 +308,7 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
       precioUsd: Number(cuerpo?.precioUsd) || 0,
       stock: Math.max(0, Math.floor(Number(cuerpo?.stock) || 0)),
       emoji: cuerpo?.emoji || '🛍️',
+      precios: { ...(cuerpo?.precios ?? {}) },
     }
     db.productos.push(prod)
     return ok(prod, 201)
@@ -282,6 +323,10 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     }
     for (const k of ['nombre', 'precioUsd', 'stock', 'emoji'] as const)
       if (cuerpo?.[k] !== undefined) (prod as any)[k] = cuerpo[k]
+    for (const [lista, precio] of Object.entries(cuerpo?.precios ?? {})) {
+      if (precio === null) delete prod.precios[lista]
+      else prod.precios[lista] = Number(precio)
+    }
     return ok(prod)
   }
   if (es('POST', '/ventas')) {

@@ -1,0 +1,192 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ApiError, crearVenta, getListas, getProductos, mensajeDeError } from '../api'
+import { CLAVES, guardar, leer } from '../almacenLocal'
+import { bs, r2, usd } from '../formato'
+import { LISTA_BASE, precioDe, totalUsd } from '../precios'
+import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
+import { Cobro } from './Cobro'
+
+interface Props {
+  standId: string
+  tasa: Tasa | null
+  config: Config | null
+}
+
+export function Caja({ standId, tasa, config }: Props) {
+  const [productos, setProductos] = useState<Producto[]>(() => leer(CLAVES.productos(standId), []))
+  const [listas, setListas] = useState<ListaPrecios[]>(() => leer(CLAVES.listas(standId), [LISTA_BASE]))
+  const [listaId, setListaId] = useState('base')
+  const [carrito, setCarrito] = useState<Record<string, number>>({})
+  /** id de la venta: se crea al pulsar Cobrar y se reusa si hay que reintentar. */
+  const [ventaId, setVentaId] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
+
+  function guardarProductos(lista: Producto[]) {
+    guardar(CLAVES.productos(standId), lista)
+    setProductos(lista)
+  }
+
+  async function cargar() {
+    try {
+      const [ps, ls] = await Promise.all([getProductos(standId), getListas(standId)])
+      guardarProductos(ps)
+      guardar(CLAVES.listas(standId), ls)
+      setListas(ls)
+    } catch {
+      // Sin conexión: seguimos con el catálogo guardado.
+    }
+  }
+
+  useEffect(() => {
+    cargar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [standId])
+
+  const items: ItemVenta[] = useMemo(
+    () => Object.entries(carrito).map(([productoId, cantidad]) => ({ productoId, cantidad })),
+    [carrito],
+  )
+  const total = totalUsd(items, productos, listaId)
+  const bsPorUsd = tasa?.bsPorUsd ?? 0
+
+  function cambiar(p: Producto, delta: number) {
+    setAviso(null)
+    setCarrito((c) => {
+      const cantidad = Math.min(p.stock, Math.max(0, (c[p.id] ?? 0) + delta))
+      const { [p.id]: _, ...resto } = c
+      return cantidad > 0 ? { ...resto, [p.id]: cantidad } : resto
+    })
+  }
+
+  async function confirmar(pagos: Pago[], vuelto: ParteVuelto[]) {
+    if (!ventaId || !tasa) return
+    try {
+      const venta = await crearVenta({
+        id: ventaId,
+        standId,
+        hechaEn: new Date().toISOString(),
+        tasa: tasa.bsPorUsd,
+        listaId,
+        items,
+        pagos,
+        vuelto,
+        sinConexion: false,
+      })
+      // El stock baja también en el catálogo guardado.
+      guardarProductos(
+        productos.map((p) => ({ ...p, stock: p.stock - (carrito[p.id] ?? 0) })),
+      )
+      setCarrito({})
+      setVentaId(null)
+      setAviso({ tipo: 'exito', texto: `Venta registrada: ${usd(venta.totalUsd)} · ${bs(venta.totalBs)}` })
+      cargar()
+    } catch (e) {
+      if (e instanceof ApiError && e.codigo === 'SIN_STOCK') cargar()
+      throw new Error(mensajeDeError(e))
+    }
+  }
+
+  return (
+    <div className="caja">
+      <section>
+        {listas.length > 1 && (
+          <div className="chips">
+            <span className="muted pequeno">Lista de precios:</span>
+            {listas.map((l) => (
+              <button
+                key={l.id}
+                className={l.id === listaId ? 'activo' : ''}
+                onClick={() => setListaId(l.id)}
+              >
+                {l.nombre}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {productos.length === 0 && <p className="muted">No hay productos. Agrégalos en Inventario.</p>}
+        <div className="grilla">
+          {productos.map((p) => {
+            const enCarrito = carrito[p.id] ?? 0
+            const agotado = p.stock - enCarrito <= 0
+            const precio = precioDe(p, listaId)
+            return (
+              <button
+                key={p.id}
+                className={`producto ${enCarrito ? 'producto--elegido' : ''}`}
+                disabled={agotado}
+                onClick={() => cambiar(p, 1)}
+              >
+                {enCarrito > 0 && <span className="producto__cuenta">{enCarrito}</span>}
+                <span className="producto__emoji">{p.emoji}</span>
+                <span className="producto__nombre">{p.nombre}</span>
+                <span className="producto__precio">{usd(precio)}</span>
+                <span className="muted pequeno">{bs(r2(precio * bsPorUsd))}</span>
+                <span className={`pequeno ${p.stock <= 3 ? 'aviso' : 'muted'}`}>
+                  {p.stock === 0 ? 'Agotado' : `Quedan ${p.stock - enCarrito}`}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <aside className="tarjeta carrito">
+        <h2>Carrito</h2>
+        {items.length === 0 && <p className="muted">Toca un producto para agregarlo.</p>}
+        {items.map((it) => {
+          const p = productos.find((x) => x.id === it.productoId)
+          if (!p) return null
+          return (
+            <div key={p.id} className="linea">
+              <span>
+                {p.emoji} {p.nombre}
+                <br />
+                <span className="muted pequeno">{usd(precioDe(p, listaId))} c/u</span>
+              </span>
+              <span className="linea__cantidad">
+                <button onClick={() => cambiar(p, -1)} aria-label="Quitar uno">−</button>
+                {it.cantidad}
+                <button onClick={() => cambiar(p, 1)} disabled={it.cantidad >= p.stock} aria-label="Agregar uno">+</button>
+              </span>
+              <strong>{usd(r2(precioDe(p, listaId) * it.cantidad))}</strong>
+            </div>
+          )
+        })}
+
+        <div className="total">
+          <span>Total</span>
+          <span>
+            <strong>{usd(total)}</strong>
+            <br />
+            <span className="muted">{bs(r2(total * bsPorUsd))}</span>
+          </span>
+        </div>
+
+        {aviso && <p className={aviso.tipo}>{aviso.texto}</p>}
+        {!tasa && <p className="error">No hay tasa del día guardada.</p>}
+
+        {ventaId && tasa && config ? (
+          <Cobro
+            totalUsd={total}
+            tasa={tasa.bsPorUsd}
+            config={config}
+            onConfirmar={confirmar}
+            onCancelar={() => setVentaId(null)}
+          />
+        ) : (
+          <button
+            className="primario grande"
+            disabled={items.length === 0 || !tasa || !config}
+            onClick={() => {
+              setAviso(null)
+              setVentaId(crypto.randomUUID())
+            }}
+          >
+            Cobrar {usd(total)}
+          </button>
+        )}
+      </aside>
+    </div>
+  )
+}

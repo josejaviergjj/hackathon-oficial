@@ -6,11 +6,12 @@ export const CLAVES = {
   config: 'caja.config',
   tasa: 'caja.tasa',
   productos: (standId: string) => `caja.productos.${standId}`,
+  listas: (standId: string) => `caja.listas.${standId}`,
   cola: 'caja.cola',
   rechazadas: 'caja.rechazadas',
   simularSinInternet: 'caja.simularSinInternet',
   datosFalsos: 'caja.datosFalsos',
-  mock: 'caja.mock.db',
+  mock: 'caja.mock.db.v2',
 } as const
 
 export function leer<T>(clave: string, porDefecto: T): T {
