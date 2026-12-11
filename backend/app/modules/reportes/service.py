@@ -51,8 +51,12 @@ def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> d
             p["totalUsd"] += linea["subtotalUsd"]
         for codigo in venta.get("alertas", []):
             referencias = ", ".join(p["referencia"] for p in venta["pagos"] if p.get("referencia"))
-            alertas.append({"ventaId": venta["id"], "standId": venta["standId"], "codigo": codigo,
-                            "detalle": f"Referencia {referencias}"})
+            detalle = {
+                "PAGO_MOVIL_REPETIDO": f"Referencia {referencias} usada en otra venta",
+                "TARJETA_INVALIDA": "Venta sin internet con un pasaporte que no existe (no sumó sello)",
+                "RECOMPENSA_REPETIDA": f"Premio {venta.get('recompensaCodigo')} canjeado dos veces sin internet",
+            }.get(codigo, codigo)
+            alertas.append({"ventaId": venta["id"], "standId": venta["standId"], "codigo": codigo, "detalle": detalle})
     for r in rechazadas:
         alertas.append({"ventaId": r["id"], "standId": r["standId"], "codigo": r["codigo"],
                         "detalle": "Venta sin internet rechazada al sincronizar: " + r["error"]})
@@ -68,6 +72,7 @@ def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> d
                             key=lambda p: -p["cantidad"]),
         "ventasSinConexion": sum(1 for v in ventas if v.get("sinConexion")),
         "ventasAnuladas": anuladas,
+        "descuentosUsd": r2(sum(v.get("descuentoUsd", 0) for v in ventas)),
         "alertas": alertas,
     }
 

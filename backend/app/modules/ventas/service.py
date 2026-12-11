@@ -41,6 +41,7 @@ from app.core.errores import ErrorDeNegocio
 from app.db.almacen import almacen
 from app.modules.catalogo.service import precio_en_lista
 from app.modules.config.service import metodo as buscar_metodo
+from app.modules.pasaporte import service as pasaporte
 from app.modules.stands.service import obtener as obtener_stand
 
 PAGO_MOVIL_REPETIDO = "PAGO_MOVIL_REPETIDO"
@@ -142,11 +143,14 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
                 lista_id = "base"  # la lista se borró mientras no había internet: precio base
 
         lineas = _lineas(db, datos["standId"], datos["items"], lista_id)
+        tarjeta, premio, alertas = pasaporte.preparar_venta(
+            db, datos["standId"], datos.get("tarjetaCodigo"), datos.get("recompensaCodigo"), desde_sincronizacion)
         tasa = datos["tasa"]
-        total_usd = r2(sum(l["subtotalUsd"] for l in lineas))
+        subtotal_usd = r2(sum(l["subtotalUsd"] for l in lineas))
+        descuento_usd = r2(pasaporte.descuento_de(premio, lineas, subtotal_usd))
+        total_usd = r2(subtotal_usd - descuento_usd)
         _cuadrar(total_usd, tasa, datos["pagos"], datos["vuelto"])
 
-        alertas = []
         for pago in datos["pagos"]:
             ref = pago.get("referencia")
             if pago["metodo"] != "pago_movil" or not ref:
@@ -168,6 +172,9 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
             "id": datos["id"], "standId": datos["standId"], "vendedorId": usuario["id"],
             "hechaEn": _cuando(datos.get("hechaEn"), ahora), "recibidaEn": ahora.isoformat(),
             "tasa": tasa, "listaId": lista_id, "lineas": lineas,
+            "subtotalUsd": subtotal_usd, "descuentoUsd": descuento_usd,
+            "tarjetaCodigo": tarjeta["codigo"] if tarjeta else None,
+            "recompensaCodigo": premio["codigo"] if premio else None,
             "totalUsd": total_usd, "totalBs": a_bs(total_usd, tasa),
             "pagos": datos["pagos"], "vuelto": datos["vuelto"],
             "sinConexion": bool(datos.get("sinConexion")), "alertas": alertas,
@@ -176,6 +183,7 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
         db["ventas"][venta["id"]] = venta
         from app.modules.pedidos.service import marcar_cobrado  # aquí para no importar en círculo
         marcar_cobrado(db, datos.get("pedidoId"), venta)
+        pasaporte.cerrar_venta(db, venta, tarjeta, premio)
         return dict(venta), True
 
 
@@ -197,6 +205,7 @@ def anular(usuario: Usuario, venta_id: str, motivo: str) -> dict:
             producto = db["productos"].get(linea["productoId"])
             if producto:  # si el producto se borró, no hay a dónde devolverlo
                 producto["stock"] += linea["cantidad"]
+        pasaporte.revertir_venta(db, venta)
         venta["anulada"] = {"en": datetime.now(ZONA).isoformat(), "por": usuario["id"], "motivo": motivo.strip()}
         return dict(venta)
 

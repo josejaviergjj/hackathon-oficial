@@ -33,6 +33,8 @@ class VentaNueva(BaseModel):
     vuelto: list[ParteVuelto] = Field(default_factory=list, max_length=3)
     sinConexion: bool = False
     pedidoId: str | None = Field(default=None, description="Pedido del QR que se está cobrando")
+    tarjetaCodigo: str | None = Field(default=None, max_length=20, description="Pasaporte de la feria del visitante")
+    recompensaCodigo: str | None = Field(default=None, max_length=12, description="Premio que se canjea")
 
 
 class AnularIn(BaseModel):
