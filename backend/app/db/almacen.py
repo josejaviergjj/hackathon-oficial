@@ -27,6 +27,7 @@ TABLAS = ("usuarios", "stands", "listas", "productos", "ventas", "rechazadas", "
 def _vacio() -> dict[str, Any]:
     datos: dict[str, Any] = {t: {} for t in TABLAS}
     datos["tasa"] = None
+    datos["feria"] = None  # nombre, lugar y horario de la feria (página principal)
     datos["referencias_pago_movil"] = {}  # referencia -> id de la primera venta que la usó
     return datos
 
