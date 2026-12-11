@@ -6,3 +6,5 @@
 export { default as CatalogoPublico } from './CatalogoPublico'
 export { default as BotonVerQR } from './BotonVerQR'
 export { standIdDesdeRuta, urlCatalogo } from './api'
+// Pantalla del panel del emprendedor (Issue #12): <MiCatalogo standId={usuario.standId} />
+export { default as MiCatalogo } from './MiCatalogo'
