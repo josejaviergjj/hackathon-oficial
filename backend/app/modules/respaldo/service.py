@@ -29,8 +29,25 @@ from app.core.errores import ErrorDeNegocio
 from app.db.almacen import TABLAS, almacen
 
 VERSION = 1
-#: Lo del respaldo manda (es lo que el organizador configuró); lo nuevo del servidor solo se añade.
-SE_SUMAN = [t for t in TABLAS]
+#: Configuración: manda el respaldo. Del servidor solo entra lo creado DESPUÉS del
+#: reinicio (lo que no es de la semilla); si no, volvería lo que el organizador borró.
+CONFIGURACION = ("usuarios", "stands", "listas", "productos", "catalogos_web", "programas")
+#: Movimientos: se suma todo lo que el servidor tiene y el respaldo no.
+MOVIMIENTOS = tuple(t for t in TABLAS if t not in CONFIGURACION and t != "contadores")
+
+
+def _ids_de_la_semilla() -> dict[str, set]:
+    """Siembra en un almacén de usar y tirar para saber qué ids trae la semilla."""
+    import os
+    import tempfile
+
+    from app.db.almacen import Almacen
+    from app.db.semilla import sembrar
+
+    carpeta = tempfile.mkdtemp()
+    temporal = Almacen(os.path.join(carpeta, "semilla.json"))
+    sembrar(temporal)
+    return {t: set(temporal.datos[t]) for t in CONFIGURACION}
 
 
 def info_datos(db: dict) -> dict:
@@ -53,6 +70,10 @@ def restaurar(paquete: dict) -> dict:
     if not isinstance(datos.get("usuarios"), dict) or not datos["usuarios"] or not isinstance(datos.get("ventas"), dict):
         raise ErrorDeNegocio("El respaldo está incompleto.", "RESPALDO_INVALIDO")
 
+    if not isinstance(datos.get("meta") or {}, dict):
+        raise ErrorDeNegocio("El respaldo está dañado (meta).", "RESPALDO_INVALIDO")
+    semilla = _ids_de_la_semilla()
+
     with almacen.transaccion() as db:
         actual = copy.deepcopy(db)
         nuevo = copy.deepcopy(datos)
@@ -60,21 +81,55 @@ def restaurar(paquete: dict) -> dict:
             nuevo.setdefault(tabla, {})
             if not isinstance(nuevo[tabla], dict):
                 raise ErrorDeNegocio(f"El respaldo está dañado ({tabla}).", "RESPALDO_INVALIDO")
+        productos_del_respaldo = set(nuevo["productos"])
 
+        for tabla in CONFIGURACION:
+            for clave, valor in actual[tabla].items():
+                if clave not in nuevo[tabla] and clave not in semilla[tabla]:
+                    nuevo[tabla][clave] = valor  # creado después del reinicio
+
+        refs_respaldo = dict(nuevo.get("referencias_pago_movil") or {})
         anadidas = 0
-        for tabla in SE_SUMAN:
+        for tabla in MOVIMIENTOS:
             for clave, valor in actual[tabla].items():
                 if clave in nuevo[tabla]:
                     continue
                 nuevo[tabla][clave] = valor
-                if tabla == "ventas":
-                    anadidas += 1
-                    if not valor.get("anulada"):
-                        for linea in valor["lineas"]:
-                            producto = nuevo["productos"].get(linea["productoId"])
-                            if producto:
-                                producto["stock"] = max(0, producto["stock"] - linea["cantidad"])
-        refs = dict(nuevo.get("referencias_pago_movil") or {})
+                if tabla != "ventas":
+                    continue
+                anadidas += 1
+                if not valor.get("anulada"):
+                    for linea in valor["lineas"]:
+                        # Un producto creado después del reinicio ya tiene descontada su venta.
+                        if linea["productoId"] in productos_del_respaldo:
+                            producto = nuevo["productos"][linea["productoId"]]
+                            producto["stock"] = max(0, producto["stock"] - linea["cantidad"])
+                for pago in valor["pagos"]:
+                    ref = pago.get("referencia")
+                    # El servidor reiniciado no conocía las referencias del respaldo: se detecta ahora.
+                    if pago.get("metodo") == "pago_movil" and ref and refs_respaldo.get(ref, valor["id"]) != valor["id"]:
+                        if "PAGO_MOVIL_REPETIDO" not in valor["alertas"]:
+                            valor["alertas"].append("PAGO_MOVIL_REPETIDO")
+
+        # Una venta que se aceptó en un reintento ya no está rechazada.
+        for venta_id in list(nuevo["rechazadas"]):
+            if venta_id in nuevo["ventas"]:
+                del nuevo["rechazadas"][venta_id]
+        # Números de pedido: el contador más alto, para no repetir "A-004".
+        for stand_id, valor in actual["contadores"].items():
+            nuevo["contadores"][stand_id] = max(valor, nuevo["contadores"].get(stand_id, 0))
+        # Una sola caja abierta por stand: la más nueva sigue, las demás se cierran.
+        abiertas: dict[str, list[dict]] = {}
+        for sesion in nuevo["cajas"].values():
+            if not sesion.get("cerradaEn"):
+                abiertas.setdefault(sesion["standId"], []).append(sesion)
+        for sesiones in abiertas.values():
+            sesiones.sort(key=lambda x: x["abiertaEn"])
+            for vieja in sesiones[:-1]:
+                vieja.update({"cerradaEn": sesiones[-1]["abiertaEn"],
+                              "nota": "Cerrada al restaurar el respaldo (había otra caja abierta)."})
+
+        refs = refs_respaldo
         for ref, venta_id in (actual.get("referencias_pago_movil") or {}).items():
             refs.setdefault(ref, venta_id)
         nuevo["referencias_pago_movil"] = refs
