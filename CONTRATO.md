@@ -583,3 +583,38 @@ Ejemplo: total 2,50 $, paga 5 € (`porUsd` 0,92 → 5,43 $), vuelto 2 $ + 3.739
 La sesión trae `monedas` y `esperado`/`diferencia` en cada una.
 **Reportes:** `porMoneda` (cobrado, vuelto, neto y su valor en $ con las tasas congeladas) y
 `vueltoEntregado`/`efectivoEnCaja` con todas las monedas que tuvieron movimiento.
+
+## Recibo con diseño (hoja carta y rollo de 80 mm)
+
+Ya no solo texto: el recibo sale como un documento (logo o iniciales del stand en su color,
+recuadro "RECIBO DE VENTA N.° XXXXXX" con fecha, atendió y tasas, tabla con cabecera sombreada,
+total grande con su equivalente en Bs y en las monedas usadas, formas de pago y vuelto, sellos del
+pasaporte y pie "DOCUMENTO NO FISCAL" con el enlace al catálogo). Una venta anulada lleva un
+sello de agua "ANULADA".
+
+- `GET /api/ventas/:id/recibo` 🔒 → `DatosRecibo` (para dibujar la vista previa)
+- `GET /api/publico/recibos/:id` (sin login) → el mismo `DatosRecibo` (el id es un UUID: no se adivina)
+- `GET /api/publico/recibos/:id/imprimir?formato=carta|ticket&imprimir=1` (sin login) → página HTML
+  lista para imprimir o guardar en PDF (`imprimir=1` abre el diálogo de impresión solo).
+  Es el enlace que se le manda al cliente por WhatsApp.
+
+```ts
+interface DatosRecibo {
+  ventaId: string; numero: string; documento: "RECIBO DE VENTA"; fecha: string;
+  estado: "pagada" | "anulada"; anulada: null | { en: string; por: string; motivo: string };
+  emisor: { standId: string; nombre: string; emprendedor: string | null; eslogan: string | null;
+    logo: string | null;          // URL de imagen; si es null, se dibujan `iniciales` sobre `color`
+    iniciales: string; color: string; whatsapp: string | null; instagram: string | null };
+  atendio: string | null; lista: string; tasaBs: number; tasas: Record<string, number>;
+  lineas: { cantidad: number; nombre: string; precioUsd: number; subtotalUsd: number }[];
+  cantidadProductos: number; subtotalUsd: number; descuentoUsd: number; totalUsd: number; totalBs: number;
+  totalEnOtrasMonedas: { moneda: string; simbolo: string; monto: number }[];   // Bs y las usadas
+  pagos: { metodo: string; nombre: string; moneda: string; simbolo: string; monto: number; referencia: string | null; enUsd: number }[];
+  vuelto: { moneda: string; simbolo: string; monto: number; enUsd: number }[];
+  pasaporte: null | { codigo: string; sellosGanados: number; premiosGanados: string[] };
+  sinConexion: boolean; catalogoUrl: string;   // para dibujar el QR del stand en el recibo
+  enlacePublico: string; pie: string;
+}
+```
+Una venta que aún está en la cola (sin internet) no tiene recibo en el servidor: el front lo arma
+con los mismos bloques desde `recibo.ts` y marca "Pendiente de subir".
