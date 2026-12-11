@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { bs, r2, usd } from '../formato'
-import type { Config, Pago, ParteVuelto } from '../tipos'
+import { aUsd, calcularVuelto, deUsd, resumirPagos, validarCobro } from '../cobro'
+import { aNumero, bs, r2, usd } from '../formato'
+import type { Config, Moneda, Pago, ParteVuelto } from '../tipos'
 
 interface Props {
   totalUsd: number
@@ -10,20 +11,69 @@ interface Props {
   onCancelar: () => void
 }
 
-/** Cobro con un solo método y monto exacto. */
+interface LineaPago {
+  clave: number
+  metodo: string
+  monto: string
+  referencia: string
+}
+interface ParteEscrita {
+  clave: number
+  moneda: Moneda
+  monto: string
+}
+
+const enMoneda = (n: number, m: Moneda) => (m === 'USD' ? usd(n) : bs(n))
+let contador = 0
+
+/** Cobro mixto (varios pagos) y vuelto mixto ($ y Bs). */
 export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props) {
-  const [metodoId, setMetodoId] = useState(config.metodosPago[0]?.id ?? '')
+  const metodos = config.metodosPago
+  const [lineas, setLineas] = useState<LineaPago[]>([
+    { clave: ++contador, metodo: metodos[0]?.id ?? '', monto: '', referencia: '' },
+  ])
+  const [partes, setPartes] = useState<ParteEscrita[]>([])
+  const [monedaUltima, setMonedaUltima] = useState<Moneda>('USD')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const metodo = config.metodosPago.find((m) => m.id === metodoId)
-  const monto = metodo?.moneda === 'USD' ? totalUsd : r2(totalUsd * tasa)
+
+  const monedaDe = (metodoId: string): Moneda => metodos.find((m) => m.id === metodoId)?.moneda ?? 'USD'
+  const aPago = (l: LineaPago): Pago => {
+    const m = metodos.find((x) => x.id === l.metodo)
+    return {
+      metodo: l.metodo,
+      moneda: monedaDe(l.metodo),
+      monto: r2(aNumero(l.monto)),
+      ...(m?.pideReferencia ? { referencia: l.referencia.trim() } : {}),
+    }
+  }
+  const pagos = lineas.map(aPago)
+  const resumen = resumirPagos(pagos, totalUsd, tasa, metodos)
+  const escritas: ParteVuelto[] = partes.map((p) => ({ moneda: p.moneda, monto: r2(aNumero(p.monto)) }))
+  const vuelto = calcularVuelto(resumen.sobraUsd, escritas, monedaUltima, tasa)
+  const problema = vuelto.error ?? validarCobro(pagos, vuelto.vuelto, totalUsd, tasa, metodos)
+
+  const cambiarLinea = (clave: number, cambios: Partial<LineaPago>) =>
+    setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)))
+
+  /** Pone en esta línea justo lo que falta (sin contar lo que ya tiene). */
+  function completar(l: LineaPago) {
+    const otros = resumirPagos(
+      lineas.filter((x) => x.clave !== l.clave).map(aPago),
+      totalUsd,
+      tasa,
+      metodos,
+    )
+    const faltaUsd = Math.max(0, totalUsd - otros.pagadoUsd)
+    cambiarLinea(l.clave, { monto: String(deUsd(faltaUsd, monedaDe(l.metodo), tasa)) })
+  }
 
   async function confirmar() {
-    if (!metodo) return
+    if (problema) return
     setEnviando(true)
     setError(null)
     try {
-      await onConfirmar([{ metodo: metodo.id, moneda: metodo.moneda, monto }], [])
+      await onConfirmar(pagos, vuelto.vuelto)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error')
     } finally {
@@ -33,19 +83,136 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
 
   return (
     <div className="cobro">
-      <label>
-        Método de pago
-        <select value={metodoId} onChange={(e) => setMetodoId(e.target.value)}>
-          {config.metodosPago.map((m) => (
-            <option key={m.id} value={m.id}>{m.nombre}</option>
+      <h3>Pagos</h3>
+      {lineas.map((l) => {
+        const m = metodos.find((x) => x.id === l.metodo)
+        return (
+          <div key={l.clave} className="pago">
+            <select value={l.metodo} onChange={(e) => cambiarLinea(l.clave, { metodo: e.target.value })}>
+              {metodos.map((x) => (
+                <option key={x.id} value={x.id}>{x.nombre}</option>
+              ))}
+            </select>
+            <div className="pago__monto">
+              <span className="muted">{m?.moneda === 'USD' ? '$' : 'Bs'}</span>
+              <input
+                inputMode="decimal"
+                placeholder="0,00"
+                value={l.monto}
+                onChange={(e) => cambiarLinea(l.clave, { monto: e.target.value })}
+              />
+              <button type="button" onClick={() => completar(l)} title="Poner lo que falta">Resto</button>
+              {lineas.length > 1 && (
+                <button
+                  type="button"
+                  className="peligro"
+                  aria-label="Quitar pago"
+                  onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            {m?.pideReferencia && (
+              <input
+                placeholder="Nº de referencia"
+                inputMode="numeric"
+                value={l.referencia}
+                onChange={(e) => cambiarLinea(l.clave, { referencia: e.target.value })}
+              />
+            )}
+          </div>
+        )
+      })}
+      <button
+        type="button"
+        onClick={() =>
+          setLineas((ls) => [...ls, { clave: ++contador, metodo: metodos[0]?.id ?? '', monto: '', referencia: '' }])
+        }
+      >
+        + Agregar otro pago
+      </button>
+
+      <div className="resumen">
+        <span>Pagado</span>
+        <span>{usd(r2(resumen.pagadoUsd))} · {bs(r2(resumen.pagadoUsd * tasa))}</span>
+        {resumen.faltaUsd > 0 && (
+          <>
+            <strong className="error">Falta</strong>
+            <strong className="error">{usd(r2(resumen.faltaUsd))} · {bs(r2(resumen.faltaUsd * tasa))}</strong>
+          </>
+        )}
+        {resumen.sobraUsd > 0 && (
+          <>
+            <strong>Vuelto</strong>
+            <strong>{usd(r2(resumen.sobraUsd))} · {bs(r2(resumen.sobraUsd * tasa))}</strong>
+          </>
+        )}
+      </div>
+
+      {resumen.sobraUsd > 0 && (
+        <div className="vuelto">
+          <h3>Vuelto</h3>
+          {partes.map((p) => (
+            <div key={p.clave} className="pago__monto">
+              <select
+                value={p.moneda}
+                onChange={(e) =>
+                  setPartes((ps) => ps.map((x) => (x.clave === p.clave ? { ...x, moneda: e.target.value as Moneda } : x)))
+                }
+              >
+                {config.monedas.map((m) => <option key={m}>{m}</option>)}
+              </select>
+              <input
+                inputMode="decimal"
+                placeholder="0,00"
+                value={p.monto}
+                onChange={(e) =>
+                  setPartes((ps) => ps.map((x) => (x.clave === p.clave ? { ...x, monto: e.target.value } : x)))
+                }
+              />
+              <button
+                type="button"
+                className="peligro"
+                aria-label="Quitar parte"
+                onClick={() => setPartes((ps) => ps.filter((x) => x.clave !== p.clave))}
+              >
+                ✕
+              </button>
+            </div>
           ))}
-        </select>
-      </label>
-      <p>Cobrar exacto: <strong>{metodo?.moneda === 'USD' ? usd(monto) : bs(monto)}</strong></p>
+          <div className="pago__monto">
+            <select value={monedaUltima} onChange={(e) => setMonedaUltima(e.target.value as Moneda)}>
+              {config.monedas.map((m) => <option key={m}>{m}</option>)}
+            </select>
+            <output className="vuelto__auto" title="Se calcula solo">
+              {enMoneda(vuelto.ultima, monedaUltima)}
+            </output>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              // La parte nueva se escribe en la moneda actual; la última pasa a la otra.
+              setPartes((ps) => [...ps, { clave: ++contador, moneda: monedaUltima, monto: '' }])
+              setMonedaUltima(config.monedas.find((m) => m !== monedaUltima) ?? monedaUltima)
+            }}
+          >
+            + Dividir vuelto (parte en $ y parte en Bs)
+          </button>
+          {vuelto.vuelto.length > 0 && !vuelto.error && (
+            <p className="muted pequeno">
+              Entregar: {vuelto.vuelto.map((p) => enMoneda(p.monto, p.moneda)).join(' + ')}
+              {' '}(= {usd(r2(vuelto.vuelto.reduce((s, p) => s + aUsd(p.monto, p.moneda, tasa), 0)))})
+            </p>
+          )}
+        </div>
+      )}
+
+      {problema && pagos.some((p) => p.monto > 0) && <p className="error">{problema}</p>}
       {error && <p className="error">{error}</p>}
       <div className="fila">
         <button onClick={onCancelar} disabled={enviando}>Cancelar</button>
-        <button className="primario" onClick={confirmar} disabled={enviando}>
+        <button className="primario" onClick={confirmar} disabled={enviando || !!problema}>
           {enviando ? 'Registrando…' : 'Confirmar venta'}
         </button>
       </div>

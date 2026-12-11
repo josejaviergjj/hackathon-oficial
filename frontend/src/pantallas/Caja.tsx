@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, crearVenta, getListas, getProductos, mensajeDeError } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
+import { mensajeErrorVenta } from '../cobro'
 import { bs, r2, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
 import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
@@ -81,7 +82,10 @@ export function Caja({ standId, tasa, config }: Props) {
       setAviso({ tipo: 'exito', texto: `Venta registrada: ${usd(venta.totalUsd)} · ${bs(venta.totalBs)}` })
       cargar()
     } catch (e) {
-      if (e instanceof ApiError && e.codigo === 'SIN_STOCK') cargar()
+      if (e instanceof ApiError) {
+        if (e.codigo === 'SIN_STOCK') cargar()
+        throw new Error(mensajeErrorVenta(e.codigo, e.message))
+      }
       throw new Error(mensajeDeError(e))
     }
   }
