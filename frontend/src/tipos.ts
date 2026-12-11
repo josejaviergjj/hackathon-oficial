@@ -168,6 +168,10 @@ export interface Pedido {
   ventaId: string | null
   /** Pago móvil que el comprador reportó desde el QR o la feria (lo revisa el stand). */
   pagoReportado?: PagoReportado | null
+  /** Referencias que el comprador intentó reportar y ya estaban usadas (PAGO_MOVIL_REPETIDO). */
+  intentosRepetidos?: { referencia: string; en: string }[]
+  /** Se cobró solo al verificar el pago reportado. */
+  pagadoPorInternet?: boolean
 }
 
 export interface PagoReportado {
@@ -183,6 +187,11 @@ export interface PagoReportado {
   en: string
   estado: 'por_verificar' | 'verificado' | 'rechazado'
   motivo: string | null
+  /** Venta (recibo) que se registró al verificarlo. */
+  ventaId?: string | null
+  /** Por qué no se pudo cobrar solo (stock, precio): se termina en la caja. */
+  errorAlCobrar?: string | null
+  sobranteUsd?: number
 }
 
 export interface StockBajo {

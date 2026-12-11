@@ -2430,8 +2430,9 @@ button.primario:active:not(:disabled) {
 
 /* Cada pantalla entra escalonada */
 .contenido > .pantalla > *,
+/* backwards: al terminar no queda ningún transform (si quedara, atraparía los position: fixed de adentro) */
 .contenido > * {
-  animation: entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .contenido > .pantalla > :nth-child(2) { animation-delay: 0.05s; }
 .contenido > .pantalla > :nth-child(3) { animation-delay: 0.1s; }
@@ -2930,4 +2931,231 @@ button.primario:active:not(:disabled) {
   .muestra-venta,
   .muestra-chip,
   .muestra-chip__punto { animation: none; }
+}
+
+/* ---------- #32: pedidos en una tira de una línea y su detalle en la columna derecha ---------- */
+.chips:has(.tira-pedidos),
+.chips:has(.tira-pedidos__vacia) {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.chips:has(.tira-pedidos) > :not(.tira-pedidos),
+.chips:has(.tira-pedidos__vacia) > * {
+  flex: none;
+}
+.chips__titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+.tira-pedidos {
+  display: flex;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+.chips .pastilla {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgb(23 21 31 / 6%);
+}
+.chips .pastilla:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+.chips .pastilla--abierta,
+.chips .pastilla--abierta:hover:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.pastilla__cliente {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.pastilla__total {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.pastilla__estado {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.pastilla__estado--aviso { background: var(--warn-soft); color: var(--warn); }
+.pastilla__estado--ok { background: var(--ok-soft); color: var(--ok); }
+.pastilla__estado--malo { background: var(--bad-soft); color: var(--bad); }
+.pastilla__punto {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  animation: late 1.6s ease-out infinite;
+  color: var(--accent);
+}
+.pastilla--nueva {
+  animation: entra 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.detalle-pedido {
+  display: grid;
+  gap: 0.8rem;
+}
+.detalle-pedido .volver {
+  justify-self: start;
+  margin: 0;
+}
+.detalle-pedido__cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.detalle-pedido__cabeza h2 {
+  margin: 0.1rem 0 0;
+}
+.detalle-pedido__cliente {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: var(--radio-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.detalle-pedido__cliente .pedido__nota {
+  margin: 0;
+}
+.detalle-pedido__tel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+a.boton--whatsapp {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.detalle-pedido__lineas {
+  display: grid;
+  gap: 0.2rem;
+}
+.detalle-pedido .pago-reportado {
+  margin: 0;
+}
+.pago-reportado__cuerpo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+dl.pago-reportado__datos {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  font-size: 0.88rem;
+}
+dl.pago-reportado__datos dt {
+  color: var(--muted);
+}
+dl.pago-reportado__datos dd {
+  margin: 0;
+}
+.detalle-pedido .pago-reportado__captura {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+}
+.detalle-pedido__botones {
+  display: grid;
+  gap: 0.5rem;
+}
+.detalle-pedido__botones button {
+  width: 100%;
+}
+button.peligro--suave {
+  background: transparent;
+  border-color: transparent;
+  color: var(--bad);
+}
+.hoja-fondo {
+  display: none;
+}
+
+/* En el teléfono el detalle sube como hoja desde abajo */
+@media (max-width: 900px) {
+  .hoja-fondo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgb(15 13 20 / 45%);
+    animation: aparece 0.2s ease both;
+  }
+  .carrito.carrito--pedido {
+    align-content: start;
+    top: auto;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    max-height: 88vh;
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: calc(1.2rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -20px 50px rgb(0 0 0 / 30%);
+    animation: sube 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .carrito.carrito--pedido::before {
+    content: '';
+    display: block;
+    width: 42px;
+    height: 5px;
+    margin: -0.4rem auto 0.4rem;
+    border-radius: 999px;
+    background: var(--border);
+  }
+}
+@keyframes sube {
+  from { transform: translateY(100%); }
+}
+@keyframes aparece {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pastilla__punto,
+  .pastilla--nueva,
+  .hoja-fondo,
+  .carrito.carrito--pedido { animation: none; }
 }

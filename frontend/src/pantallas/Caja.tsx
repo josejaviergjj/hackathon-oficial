@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback, type CSSProperties } from 'react'
-import { ApiError, getListas, getProductos, mensajeDeError } from '../api'
+import { ApiError, getListas, getProductos, getVentas, mensajeDeError } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { mensajeErrorVenta } from '../cobro'
 import { guardarCatalogo, useCola, vender } from '../cola'
@@ -12,7 +12,7 @@ import { BotonVerQR } from '../catalogo'
 import { reciboDeLocal, reciboDeVenta, type DatosRecibo } from '../recibo'
 import { Cobro } from './Cobro'
 import { PasaporteCaja, type TarjetaVenta } from './PasaporteCaja'
-import { PanelPedidos, usePedidos } from './Pedidos'
+import { DetallePedido, TiraPedidos, usePedidos } from './Pedidos'
 import { Recibo } from './Recibo'
 import { Icono } from '../iconos'
 import { Monograma, tono } from '../monograma'
@@ -39,11 +39,13 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
   const terminarFiesta = useCallback(() => setFiesta(null), [])
   /** Pedido del QR que se está cobrando (la venta lleva su pedidoId). */
   const [pedido, setPedido] = useState<Pedido | null>(null)
-  const [verPedidos, setVerPedidos] = useState(false)
+  /** Pedido abierto en la columna derecha (en vez del carrito). */
+  const [abiertoId, setAbiertoId] = useState<string | null>(null)
   /** Pasaporte de la feria: sello y premio de esta venta. */
   const [tarjeta, setTarjeta] = useState<TarjetaVenta | null>(null)
   const [premio, setPremio] = useState<PremioConsultado | null>(null)
-  const { pedidos, nuevos, limpiarNuevos, recargar: recargarPedidos } = usePedidos(standId)
+  const { pedidos, limpiarNuevos, recargar: recargarPedidos } = usePedidos(standId)
+  const abierto = pedidos.find((p) => p.id === abiertoId) ?? null
   const { versionCatalogo } = useCola()
   const { enLinea } = useRed()
 
@@ -101,7 +103,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     setCarrito(nuevo)
     setPedido(p)
     setListaId('base')
-    // El panel de pedidos sigue abierto: la tarjeta queda marcada "En el carrito" hasta que se cobre.
+    setAbiertoId(null) // vuelve al carrito con el pedido cargado; la pastilla dice "En el carrito"
     setAviso(faltan.length ? { tipo: 'error', texto: `No alcanza el stock: ${faltan.join(', ')}.` } : null)
     setVentaId(Object.keys(nuevo).length && !faltan.length ? crypto.randomUUID() : null)
   }
@@ -153,24 +155,40 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     }
   }
 
+  /** El pago reportado se verificó y el pedido se cobró solo: celebración y recibo como una venta normal. */
+  async function pedidoCobradoSolo(p: Pedido) {
+    setAbiertoId(null)
+    if (pedido?.id === p.id) {
+      setPedido(null)
+      setCarrito({})
+      setVentaId(null)
+    }
+    const ventaId = p.ventaId ?? p.pagoReportado?.ventaId
+    const venta = ventaId ? (await getVentas({ standId }).catch(() => [])).find((v) => v.id === ventaId) : undefined
+    if (venta) setRecibo(reciboDeVenta(venta, standNombre))
+    setFiesta({ total: usd(venta?.totalUsd ?? p.totalUsd), sinInternet: false })
+    setAviso({ tipo: 'exito', texto: `Pedido ${p.numero} cobrado con el pago verificado: ${usd(venta?.totalUsd ?? p.totalUsd)}.` })
+    cargar()
+  }
+
   return (
     <div className="caja">
       <section>
         <div className="chips">
           <BotonVerQR standId={standId} />
-          <button
-            className={`${verPedidos ? 'activo' : ''} ${nuevos > 0 ? 'boton-pedidos--nuevo' : ''}`}
-            onClick={() => {
-              setVerPedidos((v) => !v)
+          <span className="chips__titulo">
+            <Icono nombre="campana" tam={16} /> Pedidos
+          </span>
+          <TiraPedidos
+            pedidos={pedidos}
+            abiertoId={abiertoId}
+            cobrandoId={pedido?.id ?? null}
+            onAbrir={(p) => {
               limpiarNuevos()
+              setAbiertoId((a) => (a === p.id ? null : p.id))
             }}
-          >
-            <Icono nombre="campana" tam={16} /> Pedidos ({pedidos.length}){nuevos > 0 && ` · ${nuevos} nuevo${nuevos === 1 ? '' : 's'}`}
-          </button>
+          />
         </div>
-        {verPedidos && (
-          <PanelPedidos pedidos={pedidos} cobrandoId={pedido?.id ?? null} onCobrar={cobrarPedido} onCambio={recargarPedidos} />
-        )}
         {listas.length > 1 && (
           <div className="chips">
             <span className="muted pequeno">Lista de precios:</span>
@@ -214,7 +232,22 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         </div>
       </section>
 
-      <aside className="tarjeta carrito">
+      {abierto && <div className="hoja-fondo" onClick={() => setAbiertoId(null)} aria-hidden="true" />}
+      <aside className={`tarjeta carrito ${abierto ? 'carrito--pedido' : ''}`}>
+        {abierto ? (
+          <DetallePedido
+            key={abierto.id}
+            pedido={abierto}
+            standNombre={standNombre}
+            bsPorUsd={bsPorUsd}
+            cobrando={pedido?.id === abierto.id}
+            onVolver={() => setAbiertoId(null)}
+            onCobrarEnCaja={cobrarPedido}
+            onCobradoSolo={pedidoCobradoSolo}
+            onCambio={recargarPedidos}
+          />
+        ) : (
+        <>
         <h2>Carrito</h2>
         {pedido && (
           <div className="pedido-en-carrito">
@@ -307,6 +340,8 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
           >
             Cobrar {usd(total)}
           </button>
+        )}
+        </>
         )}
       </aside>
       {recibo && <Recibo datos={recibo} config={config} standId={standId} onCerrar={() => setRecibo(null)} />}
