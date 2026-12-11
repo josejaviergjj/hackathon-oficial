@@ -509,3 +509,30 @@ viejo: se acepta y se guarda lo que de verdad se cobró, porque el cliente ya pa
 - Anular una venta de un pedido del QR devuelve el pedido a `listo` para cobrarlo de nuevo.
 - `POST /pasaporte/premios/:codigo/entregar` solo acepta premios `personalizada` (los demás se canjean en la venta).
 - Una venta rechazada que luego entra con un reintento deja de salir como rechazada.
+
+## Que no se pierdan los datos (Render gratis) y datos de demo
+
+En Render gratis el disco se borra **en cada despliegue y cuando el servicio se duerme**: el backend
+vuelve a arrancar con la semilla. Tres defensas:
+
+1. **No se duerme:** el servidor se visita solo cada 10 min (usa `RENDER_EXTERNAL_URL`, que da Render).
+2. **Respaldo en el navegador del organizador** y restauración:
+   - `GET /api/health` → `{ ok: true, datos: { creadosEn, origen: "semilla" | "demo", restauradosEn, ventas } }`.
+     Si `datos.creadosEn` cambió respecto al respaldo guardado, **el servidor se reinició**.
+   - `GET /api/respaldo` 🔒 organizador → `{ version: 1, creadoEn, datosCreadosEn, datos: {...todo...} }`.
+     El panel lo baja cada 60 s y lo guarda en localStorage (`caja.respaldo`).
+   - `POST /api/respaldo` 🔒 organizador. Body: ese mismo objeto → `{ ok, ventas, ventasQueLlegaronDespues, datos }`.
+     No pisa lo que las cajas subieron entre el reinicio y la restauración: lo suma y descuenta su stock.
+     Error: 400 `RESPALDO_INVALIDO`.
+3. **Datos de demo con un botón:** `POST /api/demo/cargar` 🔒 organizador. Body opcional `{ "reiniciar": true }`
+   → vuelve a la semilla y carga una mañana de feria: 8 ventas con todos los métodos de pago y vuelto mixto,
+   1 anulada, cajas abiertas desde las 08:30, 3 pasaportes (Ana ya ganó el premio de Explorador), una tablet
+   del café que vendió sin internet y sincronizó (con un pago móvil repetido y 2 tortas rechazadas por
+   SIN_STOCK). La "Última torta" queda en 1 para la prueba en vivo. Responde
+   `{ ok, ventas, anuladas, totalUsd, pasaportes, premios, sincronizacion: [...], pasaporteDemo: { codigo, llave, nombre } }`.
+
+**Sincronización:** ahora cada venta del lote se valida por separado. Una venta con un dato malo
+(p. ej. una referencia de más de 30 caracteres) vuelve `rechazada` con `DATOS_INVALIDOS` y **las demás
+suben igual**; antes tumbaba el lote entero con 400.
+
+**Regla para la demo:** ningún push a `backend/` en los 20 min antes de presentar (cada push redespliega).
