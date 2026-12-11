@@ -211,8 +211,13 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
             ref = pago.get("referencia")
             if not ref:  # solo los métodos que piden referencia la conservan
                 continue
-            if ref in db["referencias_pago_movil"]:
+            from app.modules.pedidos.service import pedido_con_referencia  # aquí para no importar en círculo
+            otro = pedido_con_referencia(db, ref, sin_contar=datos.get("pedidoId"))
+            if ref in db["referencias_pago_movil"] or otro:
                 if not desde_sincronizacion:
+                    if otro:
+                        raise ErrorDeNegocio(f"La referencia {ref} ya la reportó el pedido {otro['numero']}. "
+                                             "Pide otro comprobante.", PAGO_MOVIL_REPETIDO, 409)
                     raise ErrorDeNegocio(
                         f"La referencia {ref} ya se usó en otra venta. Pide otro comprobante.", PAGO_MOVIL_REPETIDO, 409
                     )

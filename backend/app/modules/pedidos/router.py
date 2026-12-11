@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.core.deps import Usuario, usuario_actual
 from app.modules.pedidos import service
-from app.modules.pedidos.schemas import CambioDeEstado, PedidoIn
+from app.modules.pedidos.schemas import CambioDeEstado, PagoReportadoIn, PedidoIn, RevisionDePago
 
 router = APIRouter(tags=["pedidos del QR"])
 
@@ -15,6 +15,17 @@ def hacer_pedido(stand_id: str, datos: PedidoIn):
 @router.get("/publico/pedidos/{pedido_id}")
 def ver_mi_pedido(pedido_id: str):
     return service.ver_publico(pedido_id)
+
+
+@router.post("/publico/pedidos/{pedido_id}/pago")
+def reportar_pago(pedido_id: str, datos: PagoReportadoIn):
+    """El comprador reporta su pago móvil (referencia, monto y captura). Se revisa al instante."""
+    return service.reportar_pago(pedido_id, datos.model_dump())
+
+
+@router.patch("/pedidos/{pedido_id}/pago")
+def revisar_pago(pedido_id: str, datos: RevisionDePago, usuario: Usuario = Depends(usuario_actual)):
+    return service.revisar_pago(usuario, pedido_id, datos.estado, datos.motivo)
 
 
 @router.get("/stands/{stand_id}/pedidos")

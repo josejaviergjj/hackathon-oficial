@@ -12,6 +12,16 @@ queda, la caja recibe SIN_STOCK como en cualquier venta.
 
     pendiente → aceptado → listo → cobrado
          └──────────┴─────────┴──→ cancelado
+
+═══════════════════════════════════════════════════════════════════════════════
+ PAGO MÓVIL REPORTADO POR EL COMPRADOR
+═══════════════════════════════════════════════════════════════════════════════
+El catálogo muestra los datos de pago móvil del stand (de su cuenta). El
+comprador paga desde su banco y reporta referencia, monto y, si quiere, la
+captura. Al instante se revisa contra las referencias ya usadas en ventas y
+en otros pedidos: si se repite, se rechaza con PAGO_MOVIL_REPETIDO y el intento
+queda anotado (sale como alerta en el reporte). El stand lo ve en Pedidos, lo
+verifica o lo rechaza, y al cobrar la caja manda esa referencia en la venta.
 """
 
 from datetime import datetime
@@ -117,3 +127,71 @@ def marcar_cobrado(db: dict, pedido_id: str | None, venta: dict) -> None:
     pedido = db["pedidos"].get(pedido_id) if pedido_id else None
     if pedido and pedido["standId"] == venta["standId"] and pedido["estado"] not in CERRADOS:
         pedido.update({"estado": "cobrado", "ventaId": venta["id"], "actualizadoEn": _ahora()})
+
+
+def pedido_con_referencia(db: dict, referencia: str, sin_contar: str | None = None) -> dict | None:
+    """Otro pedido cuyo comprador ya reportó esa referencia (y no fue rechazada)."""
+    for pedido in db["pedidos"].values():
+        pago = pedido.get("pagoReportado")
+        if (pago and pedido["id"] != sin_contar and pago["referencia"] == referencia
+                and pago["estado"] != "rechazado"):
+            return pedido
+    return None
+
+
+def reportar_pago(pedido_id: str, datos: dict) -> dict:
+    from app.core.dinero import a_usd
+    from app.modules.monedas.service import metodos_del_stand, tasas_actuales
+
+    referencia = "".join(ch for ch in datos["referencia"] if ch.isalnum())
+    if len(referencia) < 4:
+        raise ErrorDeNegocio("Escribe el número de referencia completo.", "FALTA_REFERENCIA")
+    repetida = None
+    with almacen.transaccion() as db:
+        pedido = db["pedidos"].get(pedido_id)
+        if not pedido:
+            raise NoEncontrado("El pedido")
+        if pedido["estado"] in CERRADOS:
+            raise ErrorDeNegocio(f"El pedido ya está {pedido['estado']}.", "PEDIDO_CERRADO", 409)
+        metodo = next((m for m in metodos_del_stand(db, pedido["standId"])
+                       if m["id"] == datos["metodo"] and m["pideReferencia"]), None)
+        if not metodo:
+            raise ErrorDeNegocio("Ese método de pago no se puede reportar en este stand.", "METODO_INVALIDO")
+        otro = pedido_con_referencia(db, referencia, sin_contar=pedido_id)
+        if referencia in db["referencias_pago_movil"] or otro:
+            # Se anota el intento (para la alerta del reporte) y se rechaza al salir de la transacción.
+            pedido.setdefault("intentosRepetidos", []).append({"referencia": referencia, "en": _ahora()})
+            repetida = referencia
+        else:
+            tasas = tasas_actuales(db)
+            monto_usd = r2(a_usd(datos["monto"], metodo["moneda"], tasas)) if metodo["moneda"] in tasas else None
+            pedido["pagoReportado"] = {
+                "metodo": metodo["id"], "nombre": metodo["nombre"], "moneda": metodo["moneda"],
+                "monto": r2(datos["monto"]), "montoUsd": monto_usd, "referencia": referencia,
+                "banco": (datos.get("banco") or "").strip() or None,
+                "telefono": (datos.get("telefono") or "").strip() or None,
+                "captura": datos.get("captura"), "en": _ahora(), "estado": "por_verificar",
+                "revisadoPor": None, "motivo": None,
+                "faltaUsd": r2(pedido["totalUsd"] - monto_usd) if monto_usd is not None else None,
+            }
+            pedido["actualizadoEn"] = _ahora()
+            resultado = dict(pedido)
+    if repetida:
+        raise ErrorDeNegocio(f"La referencia {repetida} ya fue usada en otro pago. Revisa el comprobante.",
+                             "PAGO_MOVIL_REPETIDO", 409)
+    return resultado
+
+
+def revisar_pago(usuario: Usuario, pedido_id: str, estado: str, motivo: str | None) -> dict:
+    with almacen.transaccion() as db:
+        pedido = db["pedidos"].get(pedido_id)
+        if not pedido:
+            raise NoEncontrado("El pedido")
+        exigir_acceso_al_stand(usuario, pedido["standId"])
+        pago = pedido.get("pagoReportado")
+        if not pago:
+            raise ErrorDeNegocio("Este pedido no tiene un pago reportado.", "SIN_PAGO_REPORTADO", 409)
+        pago.update({"estado": estado, "revisadoPor": usuario["id"], "motivo": (motivo or "").strip() or None,
+                     "revisadoEn": _ahora()})
+        pedido["actualizadoEn"] = _ahora()
+        return dict(pedido)
