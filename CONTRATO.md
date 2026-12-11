@@ -731,3 +731,12 @@ con `porUsd` 1), `paypal` (USD, inactivo), `cashea` (USD, inactivo). Campos nuev
   todo; con ventas se ARCHIVA: sale de la feria, del login y de las listas, sus ventas siguen sumando
   en el reporte general y sus recibos se siguen viendo.
 - `GET /api/stands/archivados` → `{ standId, nombre, ventas, en }[]` · `POST /api/stands/:id/restaurar` → `Stand`.
+
+### Pagos repetidos desde el QR (#40)
+`POST /publico/pedidos/{id}/pago` ahora rechaza con **409**:
+- `PAGO_MOVIL_REPETIDO` "La referencia X ya fue usada en otro pago." (la comparación ignora espacios, guiones y ceros a la izquierda)
+- `PAGO_MOVIL_REPETIDO` "Ese comprobante (la misma captura) ya fue usado en otro pago." (huella SHA-256 de la captura)
+- `PAGO_YA_REPORTADO` "Ya reportaste el pago de este pedido…" (si ya hay uno sin rechazar)
+Mismo monto + mismo banco + mismo método en otro pedido hace < 10 min (con otra referencia): se ACEPTA, pero queda en
+`intentosRepetidos` con `motivo: "parecido"` y `parecidoA` (número del otro pedido) → alerta en el reporte.
+Errores de datos (400 `DATOS_INVALIDOS`) ahora vienen en español: "La referencia debe tener al menos 4 caracteres."
