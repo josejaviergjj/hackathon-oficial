@@ -38,6 +38,11 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
     const c = codigoLimpio(codigo)
     if (!c) return
     setError(null)
+    if (!c.startsWith('PF') && enLinea) {
+      // Escribió el código de un premio (6 letras, sin PF-): se canjea ese premio.
+      setCodigo('')
+      return buscarPremio(c)
+    }
     if (!enLinea) {
       // Sin internet no se puede comprobar: la venta va a la cola con el código.
       onTarjeta({ codigo: c, pasaporte: null })
@@ -55,10 +60,25 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
     }
   }
 
-  async function buscarPremio() {
-    const c = codigoLimpio(codigoPremio)
+  async function buscarPremio(texto?: string) {
+    const c = codigoLimpio(texto ?? codigoPremio)
     if (!c) return
     setError(null)
+    if (c.startsWith('PF')) {
+      // Es el código del pasaporte, no de un premio: se busca el pasaporte (y ahí salen sus premios).
+      setCodigoPremio('')
+      setCodigo(c)
+      setBuscando('tarjeta')
+      try {
+        onTarjeta({ codigo: c, pasaporte: await getPasaporte(c) })
+        setCodigo('')
+      } catch (e) {
+        setError(textoError(e))
+      } finally {
+        setBuscando(null)
+      }
+      return
+    }
     setBuscando('premio')
     try {
       onPremio(await getPremio(c))
@@ -89,7 +109,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
         )}
       </div>
 
-      {fijo && !tarjeta && <p className="pequeno muted">Pídele al cliente su código PF-… para ponerle el sello de este stand.</p>}
+      {fijo && !tarjeta && <p className="pequeno muted">Pídele al cliente su código PF-… (sale en su pasaporte, debajo del QR): le pones el sello y ves sus premios.</p>}
       {tarjeta ? (
         <div className="pasaporte-caja__elegido">
           <span>
@@ -133,6 +153,28 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
         </form>
       )}
 
+      {p && !premio && p.premios.some((x) => !x.canjeadoEn) && (
+        <div className="pasaporte-caja__premios">
+          <span className="pequeno muted">Premios de {p.cliente.nombre.split(' ')[0]} sin usar:</span>
+          {p.premios
+            .filter((x) => !x.canjeadoEn)
+            .map((x) => (
+              <button
+                key={x.codigo}
+                type="button"
+                className="pasaporte-caja__usar"
+                onClick={() => onPremio({ ...x, cliente: p.cliente, tarjetaCodigo: p.codigo })}
+              >
+                <span>
+                  <strong>{x.titulo}</strong>
+                  {x.descripcion && <span className="pequeno muted"> · {x.descripcion}</span>}
+                </span>
+                <span className="pasaporte-caja__usar-accion">Usar →</span>
+              </button>
+            ))}
+        </div>
+      )}
+
       {premio ? (
         <div className="pasaporte-caja__elegido pasaporte-caja__premio">
           <span>
@@ -154,7 +196,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
           }}
         >
           <input
-            placeholder="Código del premio"
+            placeholder="Código del premio (6 letras)"
             maxLength={20}
             autoCapitalize="characters"
             value={codigoPremio}

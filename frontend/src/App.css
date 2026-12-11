@@ -3522,3 +3522,24 @@ a.boton.boton-catalogo:hover {
   gap: 0.5rem 1rem;
   flex-wrap: wrap;
 }
+
+/* Pasaporte en la caja: premios del visitante para usar con un toque */
+.pasaporte-caja__premios {
+  display: grid;
+  gap: 0.35rem;
+}
+.pasaporte-caja__usar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  border: 1px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+.pasaporte-caja__usar-accion {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
