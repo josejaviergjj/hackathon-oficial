@@ -1,0 +1,130 @@
+"""
+Datos de demo: "una mañana de feria" con un botón.
+
+Para que en la presentación los reportes, la caja, el pasaporte y el panel de
+sincronización no salgan vacíos (y para recuperarse en un minuto si Render
+reinició los datos). Pasa TODO por los servicios de verdad (ventas, caja,
+sincronización, pasaporte), así que los números cuadran igual que en una
+venta real. No vende la "Última torta de chocolate": se guarda para la
+prueba del último producto en vivo.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from app.core.config import ZONA
+from app.db.almacen import almacen, _vacio
+from app.db.semilla import sembrar
+from app.modules.caja import service as caja
+from app.modules.pasaporte import service as pasaporte
+from app.modules.sincronizacion import service as sincronizacion
+from app.modules.ventas import service as ventas
+
+
+def _hoy(hora: str) -> str:
+    return f"{datetime.now(ZONA).date().isoformat()}T{hora}:00-04:00"
+
+
+def _mas(hora: str, minutos: int) -> str:
+    h, m = map(int, hora.split(":"))
+    total = h * 60 + m + minutos
+    return "%02d:%02d" % (total // 60, total % 60)
+
+
+def _usuario(uid: str) -> dict:
+    with almacen.leer() as db:
+        return dict(db["usuarios"][uid])
+
+
+def _venta(stand: str, items: list[tuple[str, int]], pagos: list[dict], hora: str, *,
+           vuelto: list[dict] | None = None, tarjeta: str | None = None, tasa: float) -> dict:
+    return {"id": str(uuid.uuid4()), "standId": stand, "tasa": tasa, "hechaEn": _hoy(hora),
+            "items": [{"productoId": p, "cantidad": c} for p, c in items],
+            "pagos": pagos, "vuelto": vuelto or [], "tarjetaCodigo": tarjeta, "listaId": None,
+            "recompensaCodigo": None, "pedidoId": None}
+
+
+def cargar(reiniciar: bool = True) -> dict:
+    ahora = datetime.now(ZONA)
+    if ahora.hour < 10:
+        horas = ["%02d:%02d" % (max(0, ahora.hour - 1), m) for m in (5, 12, 20, 28, 35, 41, 47, 53)]
+    else:
+        horas = ["09:05", "09:20", "09:40", "10:05", "10:30", "10:55", "11:20", "11:45"]
+
+    if reiniciar:
+        with almacen.transaccion() as db:
+            db.clear()
+            db.update(_vacio())
+        sembrar(almacen)
+
+    with almacen.leer() as db:
+        tasa = db["tasa"]["bsPorUsd"]
+    admin, carmen, luis = _usuario("u-admin"), _usuario("u-arepas"), _usuario("u-cafe")
+
+    # Las dos cajas abrieron temprano con su fondo.
+    for usuario, stand, fondo in ((carmen, "st-arepas", {"USD": 10, "BS": 2000}), (luis, "st-cafe", {"USD": 5, "BS": 1000})):
+        caja.abrir(usuario, stand, fondo)
+    with almacen.transaccion() as db:
+        for sesion in db["cajas"].values():
+            sesion["abiertaEn"] = _hoy("08:30")
+
+    # Visitantes con pasaporte.
+    ana, _ = pasaporte.unirse("Ana Pérez", "04141234567")
+    pedro, _ = pasaporte.unirse("Pedro Gómez", "04245550101")
+    pasaporte.unirse("María López", "04165557788")
+
+    usd = lambda m: {"metodo": "divisas", "moneda": "USD", "monto": m}
+    bs = lambda m: {"metodo": "efectivo_bs", "moneda": "BS", "monto": round(m, 2)}
+    pm = lambda m, ref: {"metodo": "pago_movil", "moneda": "BS", "monto": round(m, 2), "referencia": ref}
+
+    con_internet = [
+        (carmen, _venta("st-arepas", [("p-reina", 1), ("p-pabellon", 1)], [usd(10)], horas[0], tasa=tasa,
+                        vuelto=[{"moneda": "USD", "monto": 2}, {"moneda": "BS", "monto": round(0.5 * tasa, 2)}],
+                        tarjeta=ana["codigo"])),
+        (luis, _venta("st-cafe", [("p-guayoyo", 2), ("p-golfeado", 1)], [bs(4 * tasa)], horas[1], tasa=tasa,
+                      tarjeta=ana["codigo"])),
+        (carmen, _venta("st-arepas", [("p-tequenos", 2)], [pm(5 * tasa, "48213377")], horas[2], tasa=tasa)),
+        (luis, _venta("st-cafe", [("p-marron", 2)], [usd(1), bs(2 * tasa)], horas[3], tasa=tasa,
+                      tarjeta=pedro["codigo"])),
+        (carmen, _venta("st-arepas", [("p-malta", 3), ("p-reina", 2)], [usd(5), pm(5 * tasa, "48219901")], horas[4],
+                        tasa=tasa, tarjeta=pedro["codigo"])),
+    ]
+    creadas = []
+    for usuario, datos in con_internet:
+        venta, _ = ventas.registrar(usuario, datos)
+        creadas.append(venta)
+
+    # Una venta que se anuló por error del cajero (el stock vuelve).
+    anulada = ventas.registrar(carmen, _venta("st-arepas", [("p-pabellon", 1)], [usd(4)], horas[5], tasa=tasa))[0]
+    ventas.anular(carmen, anulada["id"], "Se marcó dos veces")
+
+    # Un rato sin internet en el café: la tablet vendió y subió al volver.
+    # Una de esas ventas reusó el comprobante de pago móvil 48213377 (alerta)
+    # y otra pidió 2 tortas cuando solo quedaba 1 (rechazada por SIN_STOCK).
+    dispositivo = str(uuid.uuid4())
+    from app.modules.dispositivos import service as dispositivos
+    dispositivos.latido(luis, {"dispositivoId": dispositivo, "standId": "st-cafe", "nombre": "Tablet del café",
+                               "pendientes": 3, "ultimaSincronizacion": None, "simulandoSinInternet": False})
+    lote = [
+        _venta("st-cafe", [("p-guayoyo", 1)], [usd(1)], horas[6], tasa=tasa),
+        _venta("st-cafe", [("p-golfeado", 2)], [usd(4)], _mas(horas[6], 4), tasa=tasa),
+        _venta("st-cafe", [("p-marron", 1)], [pm(1.5 * tasa, "48213377")], horas[7], tasa=tasa),
+        # Vendió 2 tortas sin saber que solo quedaba 1: rechazada, el stock no queda negativo.
+        _venta("st-cafe", [("p-torta", 2)], [usd(6)], _mas(horas[7], 2), tasa=tasa),
+    ]
+    resultado = sincronizacion.sincronizar(luis, lote, dispositivo)
+
+    with almacen.transaccion() as db:
+        db["meta"] = {**(db.get("meta") or {}), "origen": "demo"}
+        resumen = {
+            "ventas": sum(1 for v in db["ventas"].values() if not v.get("anulada")),
+            "anuladas": sum(1 for v in db["ventas"].values() if v.get("anulada")),
+            "totalUsd": round(sum(v["totalUsd"] for v in db["ventas"].values() if not v.get("anulada")), 2),
+            "pasaportes": len(db["tarjetas"]),
+            "premios": sum(len(t["premios"]) for t in db["tarjetas"].values()),
+        }
+    return {"ok": True, "reiniciado": reiniciar, **resumen,
+            "sincronizacion": [r["estado"] for r in resultado["resultados"]],
+            "pasaporteDemo": {"codigo": ana["codigo"], "llave": ana["llave"], "nombre": "Ana Pérez"}}

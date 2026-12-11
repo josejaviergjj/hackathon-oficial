@@ -13,6 +13,7 @@ from app.core.config import TASA_AUTOMATICA
 from app.modules.tasa.service import arrancar_vigia
 from app.core.despierto import mantener_despierto
 from app.modules.respaldo.router import router as respaldo_router
+from app.modules.demo.router import router as demo_router
 from app.modules.respaldo.service import info_datos
 from app.modules.auth.router import router as auth_router
 from app.modules.caja.router import router as caja_router
@@ -62,7 +63,7 @@ def health():
 
 for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router, sincronizacion_router, ventas_router,
                reportes_router, publico_router, catalogo_web_router, caja_router, pedidos_router, pasaporte_router,
-               dispositivos_router, respaldo_router):
+               dispositivos_router, respaldo_router, demo_router):
     api.include_router(modulo)
 
 app.include_router(api)
