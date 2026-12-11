@@ -1356,3 +1356,174 @@ a.whatsapp {
   display: grid;
   gap: 1rem;
 }
+
+/* ======================================================================
+   Pulido general (identidad nueva): tablas, cifras, conexión y modales.
+   Va al final para ganar a las reglas anteriores.
+   ====================================================================== */
+.pantalla {
+  gap: 1.15rem;
+}
+.pantalla h3,
+.tarjeta > h3:first-child {
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+.tabla th,
+.tabla td {
+  padding: 0.65rem 0.75rem;
+  vertical-align: middle;
+}
+.tabla thead th,
+.tabla tr:first-child th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.tabla tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.tabla tbody tr:last-child td {
+  border-bottom: 0;
+}
+.tabla .num {
+  font-variant-numeric: tabular-nums;
+}
+.tabla-scroll {
+  border: 1px solid var(--border);
+  border-radius: var(--radio-sm);
+}
+
+.cifra {
+  position: relative;
+  gap: 0.2rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+.cifra::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--accent);
+  opacity: 0.85;
+}
+.cifra > span:first-child {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cifra strong {
+  font-size: 1.75rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.dos .cifra {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.dos .cifra::before {
+  display: none;
+}
+
+/* Conexión en la cabecera */
+.conexion {
+  gap: 0.75rem;
+}
+.conexion__estado {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.85rem;
+  border: 1px solid transparent;
+}
+.conexion--ok {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 30%, transparent);
+}
+.conexion--off {
+  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 35%, transparent);
+}
+.conexion__pendientes {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  font-size: 0.85rem;
+}
+.conexion .interruptor {
+  color: var(--muted);
+}
+
+/* Avisos y etiquetas */
+.rechazadas {
+  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 35%, transparent);
+}
+.stock-bajo {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+}
+.etiqueta {
+  font-weight: 600;
+}
+.chip {
+  background: var(--surface-2);
+}
+
+/* Cobro y vuelto */
+.pago {
+  background: var(--surface-2);
+  border-radius: var(--radio-sm);
+  padding: 0.65rem;
+}
+.resumen {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radio-sm);
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+.vuelto {
+  background: var(--accent-soft);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.vuelto__auto {
+  background: var(--surface);
+}
+.linea-descuento {
+  font-weight: 600;
+}
+
+/* Recibo y modales */
+.recibo-fondo {
+  backdrop-filter: blur(4px);
+}
+.recibo-ventana {
+  box-shadow: var(--sombra-alta);
+}
+
+/* Pedidos del QR y pasaporte */
+.pedido {
+  box-shadow: var(--sombra);
+}
+.pasaporte-caja {
+  background: var(--accent-soft);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
