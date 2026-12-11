@@ -13,3 +13,4 @@ Una línea por avance, al final del archivo. Formato:
 - [21:54] [back] Backend publicado: https://hackathon-backend-ln8b.onrender.com/api (health OK). Para Vercel: VITE_API_URL=https://hackathon-backend-ln8b.onrender.com/api
 - [22:28] [integ] Deploy listo: https://hackathon-frontend-azure-delta.vercel.app / https://hackathon-backend-ln8b.onrender.com/api
 - [00:09] [back] Frontend en Vercel (cuenta de José Javier, conectado a GitHub, se publica solo con cada push a main): https://hackathon-oficial.vercel.app
+- [00:14] [integ] Comprobado: https://hackathon-oficial.vercel.app (HTTP 200, apunta al backend, check Vercel OK). docs/deploy.md actualizado: deploy automático con cada push.

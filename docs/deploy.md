@@ -3,22 +3,24 @@
 Responsable: integrador (Charlin, `charlincharlin`).
 Objetivo: que el jurado pueda abrir una URL pública con el proyecto funcionando.
 
-| Parte | Servicio | Carpeta del repo | URL final (rellenar) |
+| Parte | Servicio | Carpeta del repo | URL final |
 |---|---|---|---|
-| Frontend | Vercel (equipo `hackatom`, proyecto `hackathon-frontend`, cuenta de Charlin) | `frontend/` | https://hackathon-frontend-azure-delta.vercel.app |
-| Backend | Render (cuenta de José Javier) | `backend/` | https://hackathon-backend-ln8b.onrender.com/api |
+| Frontend | Vercel (cuenta de José Javier, proyecto `hackathon-oficial`) | `frontend/` | **https://hackathon-oficial.vercel.app** |
+| Backend | Render (cuenta de José Javier) | `backend/` | **https://hackathon-backend-ln8b.onrender.com/api** |
 
-> **Estado actual:** el frontend se publicó con la CLI (plan B del paso 5) y
-> todavía **no se publica solo con cada push**. Para publicar cambios del
-> frontend, desde la **raíz del repo** en el PC de Charlin (que tiene la sesión
-> de Vercel): `npx vercel --prod`. El proyecto ya tiene Root Directory =
-> `frontend`, así que **no** hay que hacer `cd frontend` (fallaría).
+> **Estado actual (todo automático):** el repo es público y los dos servicios
+> están conectados a GitHub. **Cada push a `main`**, de cualquiera de los tres,
+> vuelve a publicar el frontend (Vercel) y el backend (Render). No hay que
+> hacer nada a mano. Para ver si un deploy fue bien: en GitHub, el check
+> "Vercel" del commit, o `gh api repos/josejaviergjj/hackathon-oficial/commits/<sha>/status`.
 >
-> Para que sea automático falta una cosa: que José Javier instale la app de
-> Vercel en su cuenta para este repo (https://github.com/apps/vercel →
-> Configure → `josejaviergjj` → Only select repositories → `hackathon-oficial`).
-> Después, desde la raíz: `npx vercel git connect`. La cuenta de Vercel de
-> Charlin ya tiene GitHub conectado.
+> Variables configuradas: en Vercel `VITE_API_URL` = URL del backend de arriba;
+> en Render `CORS_ORIGIN` = `*`.
+>
+> **Respaldo:** en la cuenta de Vercel de Charlin queda el proyecto
+> `hackathon-frontend` (https://hackathon-frontend-azure-delta.vercel.app), que
+> **no** se actualiza solo. Solo para emergencias: `npx vercel --prod` desde la
+> raíz del repo en el PC de Charlin. **En la demo usar siempre la URL de arriba.**
 
 ---
 
