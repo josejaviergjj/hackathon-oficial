@@ -154,7 +154,7 @@ def reportar_pago(pedido_id: str, datos: dict) -> dict:
         if pedido["estado"] in CERRADOS:
             raise ErrorDeNegocio(f"El pedido ya está {pedido['estado']}.", "PEDIDO_CERRADO", 409)
         metodo = next((m for m in metodos_del_stand(db, pedido["standId"])
-                       if m["id"] == datos["metodo"] and m["pideReferencia"]), None)
+                       if m["id"] == datos["metodo"] and m["pideReferencia"] and m["aDistancia"]), None)
         if not metodo:
             raise ErrorDeNegocio("Ese método de pago no se puede reportar en este stand.", "METODO_INVALIDO")
         otro = pedido_con_referencia(db, referencia, sin_contar=pedido_id)
@@ -182,7 +182,16 @@ def reportar_pago(pedido_id: str, datos: dict) -> dict:
     return resultado
 
 
-def revisar_pago(usuario: Usuario, pedido_id: str, estado: str, motivo: str | None) -> dict:
+def revisar_pago(usuario: Usuario, pedido_id: str, estado: str, motivo: str | None, cobrar: bool = True) -> dict:
+    """
+    El stand revisa el pago que reportó el comprador. Al VERIFICARLO, el pedido se
+    cobra solo (pagado por internet): se registra la venta con ese pago, baja el
+    stock y el pedido queda "cobrado", sin pasar por la caja.
+
+    Si el pago no alcanza (más de 1 % por debajo, p. ej. por la tasa), queda
+    verificado pero sin cobrar y `faltaUsd` dice cuánto falta: se termina en la caja.
+    Si se pagó de más, la venta registra el total y `sobranteUsd` lo anota.
+    """
     with almacen.transaccion() as db:
         pedido = db["pedidos"].get(pedido_id)
         if not pedido:
@@ -191,7 +200,54 @@ def revisar_pago(usuario: Usuario, pedido_id: str, estado: str, motivo: str | No
         pago = pedido.get("pagoReportado")
         if not pago:
             raise ErrorDeNegocio("Este pedido no tiene un pago reportado.", "SIN_PAGO_REPORTADO", 409)
+        if pedido["estado"] in CERRADOS:
+            raise ErrorDeNegocio(f"El pedido ya está {pedido['estado']}.", "PEDIDO_CERRADO", 409)
         pago.update({"estado": estado, "revisadoPor": usuario["id"], "motivo": (motivo or "").strip() or None,
-                     "revisadoEn": _ahora()})
+                     "revisadoEn": _ahora(), "errorAlCobrar": None})
         pedido["actualizadoEn"] = _ahora()
-        return dict(pedido)
+    if estado == "verificado" and cobrar:
+        _cobrar_por_internet(usuario, pedido_id)
+    with almacen.leer() as db:
+        return dict(db["pedidos"][pedido_id])
+
+
+def _cobrar_por_internet(usuario: Usuario, pedido_id: str) -> None:
+    import uuid
+
+    from app.core.dinero import a_usd
+    from app.modules.monedas.service import tasas_actuales
+    from app.modules.ventas.service import registrar  # aquí para no importar en círculo
+
+    with almacen.leer() as db:
+        pedido = dict(db["pedidos"][pedido_id])
+        pago = dict(pedido["pagoReportado"])
+        tasas = tasas_actuales(db)
+        tasa_bs = db["tasa"]["bsPorUsd"]
+    tasas["BS"] = tasa_bs
+    total = pedido["totalUsd"]
+    pagado = a_usd(pago["monto"], pago["moneda"], tasas)
+    if pagado < total * 0.99 - 0.01:
+        with almacen.transaccion() as db:
+            db["pedidos"][pedido_id]["pagoReportado"]["faltaUsd"] = r2(total - pagado)
+        return
+    # Lo que entra a la venta es el total exacto en la moneda del pago: así cuadra al céntimo.
+    monto = r2(total * tasas[pago["moneda"]])
+    venta = {
+        "id": str(uuid.uuid4()), "standId": pedido["standId"], "hechaEn": None, "tasa": tasa_bs, "tasas": tasas,
+        "listaId": config_catalogo(pedido["standId"])["listaId"], "items": [{"productoId": l["productoId"], "cantidad": l["cantidad"]} for l in pedido["lineas"]],
+        "pagos": [{"metodo": pago["metodo"], "moneda": pago["moneda"], "monto": monto,
+                   "referencia": pago["referencia"]}],
+        "vuelto": [], "sinConexion": False, "pedidoId": pedido_id, "tarjetaCodigo": None, "recompensaCodigo": None,
+    }
+    try:
+        # Si el precio cambió desde el pedido, no cuadra: queda en errorAlCobrar y se cobra en la caja.
+        registrada, _ = registrar(usuario, venta)
+    except ErrorDeNegocio as error:
+        with almacen.transaccion() as db:
+            db["pedidos"][pedido_id]["pagoReportado"]["errorAlCobrar"] = error.mensaje
+        return
+    with almacen.transaccion() as db:
+        p = db["pedidos"][pedido_id]
+        p["pagoReportado"].update({"faltaUsd": 0.0, "sobranteUsd": r2(max(0.0, pagado - total)),
+                                   "ventaId": registrada["id"]})
+        p["pagadoPorInternet"] = True

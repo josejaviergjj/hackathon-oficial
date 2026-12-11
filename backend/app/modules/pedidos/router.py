@@ -25,7 +25,7 @@ def reportar_pago(pedido_id: str, datos: PagoReportadoIn):
 
 @router.patch("/pedidos/{pedido_id}/pago")
 def revisar_pago(pedido_id: str, datos: RevisionDePago, usuario: Usuario = Depends(usuario_actual)):
-    return service.revisar_pago(usuario, pedido_id, datos.estado, datos.motivo)
+    return service.revisar_pago(usuario, pedido_id, datos.estado, datos.motivo, datos.cobrar)
 
 
 @router.get("/stands/{stand_id}/pedidos")

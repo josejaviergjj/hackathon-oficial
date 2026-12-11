@@ -32,6 +32,7 @@ class PagoReportadoIn(BaseModel):
 class RevisionDePago(BaseModel):
     estado: Literal["verificado", "rechazado"]
     motivo: str | None = Field(default=None, max_length=200)
+    cobrar: bool = Field(default=True, description="Al verificar, cobrar el pedido solo (pagado por internet)")
 
 
 class CambioDeEstado(BaseModel):
