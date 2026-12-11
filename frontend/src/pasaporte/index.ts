@@ -6,3 +6,4 @@
 export { default as Inscripcion } from './Inscripcion'
 export { default as MiPasaporte } from './MiPasaporte'
 export { rutaPasaporte, URL_ENTRADA } from './api'
+export { default as PanelPasaporte } from './PanelPasaporte'
