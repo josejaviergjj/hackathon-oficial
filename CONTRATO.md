@@ -223,12 +223,64 @@ Reporte del día de un stand (si no hay fecha, hoy).
 }
 ```
 
+### GET /api/catalogo-web/temas  (sin login)
+Temas y opciones para el editor del catálogo:
+```json
+{
+  "temas": [ { "id": "sabor", "nombre": "Sabor", "descripcion": "Para comida…",
+               "diseno": { "color": "#DC2626", "fondo": "claro", "esquinas": "suaves", "tarjeta": "sombra",
+                           "tamano": "grande", "letra": "letrero", "distribucion": "cuadricula" } } ],
+  "fondos": ["claro","oscuro"], "esquinas": ["rectas","suaves","redondas"], "tarjetas": ["borde","sombra","plana"],
+  "tamanos": ["grande","mediano","chico"], "distribuciones": ["cuadricula","lista"],
+  "letras": ["moderna","elegante","amigable","clasica","urbana","dulce","geometrica","letrero"]
+}
+```
+Temas: feria, sabor, cafe, noche, boutique, artesanal, urbano.
+
+### GET /api/stands/:standId/catalogo-web 🔒
+La personalización del catálogo del stand (`CatalogoWeb`):
+```ts
+interface CatalogoWeb {
+  standId: string; publicado: boolean;
+  titulo: string; eslogan: string | null; descripcion: string | null;
+  logo: string | null;        // emoji o URL de imagen
+  portada: string | null;     // URL de imagen
+  whatsapp: string | null;    // solo dígitos, p. ej. "584141234567"
+  redes: { instagram?: string; tiktok?: string; facebook?: string };
+  diseno: { tema: string; color?: string; fondo?: string; esquinas?: string; tarjeta?: string;
+            tamano?: string; letra?: string; distribucion?: string };   // lo que el stand cambió
+  disenoFinal: { tema, color, fondo, esquinas, tarjeta, tamano, letra, distribucion }; // tema + cambios: USAR ESTE para pintar
+  listaId: string;            // lista de precios que muestra el catálogo ("base" = Detal)
+  monedas: ("USD" | "BS")[];  // qué precios mostrar
+  mostrarAgotados: boolean; pedidosPorWhatsapp: boolean;
+  destacados: string[]; destacadosTitulo: string;   // ids de producto destacados
+  ocultos: string[];                                // ids que no salen
+  descripciones: Record<string, string>;            // {productoId: texto del catálogo}
+}
+```
+
+### PATCH /api/stands/:standId/catalogo-web 🔒 (dueño del stand u organizador)
+Body: cualquier campo de `CatalogoWeb` (menos `standId` y `disenoFinal`). Se guarda solo lo que llega;
+`diseno` y `redes` se mezclan con lo que había. Ejemplo:
+`{ "diseno": { "tema": "noche", "color": "#22C55E" }, "eslogan": "…", "destacados": ["p-reina"] }`
+→ 200: `CatalogoWeb` · 400 `TEMA_INVALIDO` / `LISTA_INVALIDA` / `PRODUCTO_INVALIDO` / `DATOS_INVALIDOS`
+
 ### GET /api/publico/stands/:standId/catalogo  (sin login — para el QR)
+Ya trae la personalización. Precio y stock siempre al día (se leen del producto).
+Destacados primero, agotados al final (o fuera si `mostrarAgotados` es false), ocultos no salen.
 ```json
 {
   "stand": { "id": "st-arepas", "nombre": "Arepas Doña Carmen" },
-  "tasa": 52.5,
-  "productos": [ { "id": "p1", "nombre": "Arepa reina", "emoji": "🫓", "precioUsd": 3.5, "precioBs": 183.75, "disponible": true } ]
+  "tasa": 939.32,
+  "personalizacion": { "titulo": "…", "eslogan": "…", "logo": "🫓", "portada": null, "whatsapp": "584141234567",
+                       "redes": { "instagram": "arepasdonacarmen" }, "disenoFinal": { … }, "listaId": "base",
+                       "monedas": ["USD","BS"], "mostrarAgotados": true, "pedidosPorWhatsapp": true,
+                       "destacadosTitulo": "La favorita" },
+  "productos": [ { "id": "p-reina", "nombre": "Arepa reina pepiada", "emoji": "🫓",
+                   "descripcion": "Pollo, aguacate y mayonesa casera.", "precioUsd": 3.5, "precioBs": 3287.63,
+                   "disponible": true, "destacado": true } ]
 }
 ```
+404 `CATALOGO_NO_PUBLICADO` si el stand lo apagó. Si `pedidosPorWhatsapp`, el carrito del comprador
+abre `https://wa.me/<whatsapp>?text=<pedido>`.
 El QR del stand apunta a `https://hackathon-oficial.vercel.app/c/<standId>`.

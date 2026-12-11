@@ -24,3 +24,4 @@ Una línea por avance, al final del archivo. Formato:
 - [12:18] [front] #5 listo: cobro mixto (varios pagos, métodos desde /config, pago móvil con referencia) y vuelto mixto ($ + Bs, la última parte se calcula sola). Lógica en frontend/src/cobro.ts.
 - [12:20] [front] #6 (GIRO) listo: sin internet se sigue vendiendo (cola en localStorage, stock local, no se vende el último dos veces), indicador En línea/Sin conexión/N por subir, sincroniza solo al volver (POST /ventas/sincronizar) y muestra las rechazadas. Interruptor "Simular sin internet" arriba a la derecha para la demo.
 - [12:21] [back] Backend en Python publicado en la MISMA URL: https://hackathon-backend-ln8b.onrender.com/api (probado: login, config, tasa BCV, catálogo público). Diego: ya puedes quitar los datos falsos.
+- [12:26] [back] contrato: catálogo web personalizable por stand (temas, color, letra, esquinas, destacados, ocultos, lista de precios, WhatsApp). Ver Issue nuevo para el front.
