@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cargarDemo, mensajeDeError, type ResultadoDemo } from '../api'
+import { ApiError, cargarDemo, mensajeDeError, type ResultadoDemo } from '../api'
 import { usd } from '../formato'
 import { refrescarRespaldo, useRespaldo, ventasDelRespaldo } from '../respaldo'
 
@@ -7,20 +7,60 @@ const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-VE', { hour: 
 
 /** Organizador: si el servidor se reinició (Render borró el disco), ofrece restaurar el respaldo. */
 export function AvisoReinicio() {
-  const { reinicio, restaurar, descartar } = useRespaldo(true)
+  const { reinicio, restaurar, descartar, olvidar } = useRespaldo(true)
   const [estado, setEstado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
   const [trabajando, setTrabajando] = useState(false)
+  /** Mensaje del servidor cuando el respaldo guardado es de otros datos (p. ej. los stands viejos). */
+  const [otrosDatos, setOtrosDatos] = useState<string | null>(null)
 
   async function hacer(f: () => Promise<string>) {
     setTrabajando(true)
     try {
       setEstado({ tipo: 'exito', texto: await f() })
     } catch (e) {
-      setEstado({ tipo: 'error', texto: mensajeDeError(e) })
+      if (e instanceof ApiError && e.codigo === 'RESPALDO_DE_OTROS_DATOS') {
+        olvidar()
+        setOtrosDatos(e.message)
+        setEstado(null)
+      } else setEstado({ tipo: 'error', texto: mensajeDeError(e) })
     } finally {
       setTrabajando(false)
     }
   }
+
+  if (otrosDatos)
+    return (
+      <section className="aviso-banda aviso-banda--error" role="alert">
+        <div>
+          <strong>Ese respaldo es de otros datos y no se puede restaurar.</strong>
+          <p>{otrosDatos} Ya lo borramos de este navegador. Si vas a presentar, carga la demo de la feria.</p>
+        </div>
+        <div className="aviso-banda__acciones">
+          <button
+            className="primario"
+            disabled={trabajando}
+            onClick={async () => {
+              if (!confirm('Esto borra los datos de hoy y carga la mañana de feria de ejemplo. ¿Seguir?')) return
+              setTrabajando(true)
+              try {
+                const r = await cargarDemo()
+                await refrescarRespaldo().catch(() => {})
+                setOtrosDatos(null)
+                setEstado({ tipo: 'exito', texto: `Demo cargada: ${r.ventas} ventas y ${r.pasaportes} pasaportes.` })
+              } catch (e) {
+                setEstado({ tipo: 'error', texto: mensajeDeError(e) })
+              } finally {
+                setTrabajando(false)
+              }
+            }}
+          >
+            {trabajando ? 'Cargando…' : 'Cargar demo'}
+          </button>
+          <button disabled={trabajando} onClick={() => setOtrosDatos(null)}>Cerrar</button>
+        </div>
+        {estado?.tipo === 'error' && <p className="error">{estado.texto}</p>}
+      </section>
+    )
 
   if (!reinicio) return estado ? <p className={`aviso-banda aviso-banda--${estado.tipo}`}>{estado.texto}</p> : null
 

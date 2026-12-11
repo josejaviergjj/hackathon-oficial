@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { getHealth, getRespaldo, restaurarRespaldo, type Respaldo } from './api'
-import { CLAVES, guardar, leer } from './almacenLocal'
+import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { useRed } from './red'
 
 const CADA_MS = 60_000
@@ -66,5 +66,11 @@ export function useRespaldo(activo: boolean) {
     setReinicio(null)
   }
 
-  return { reinicio, ultimo, restaurar, descartar }
+  /** El respaldo es de otros datos (409 RESPALDO_DE_OTROS_DATOS): se borra para que no vuelva a preguntar. */
+  function olvidar() {
+    borrar(CLAVES.respaldo)
+    setReinicio(null)
+  }
+
+  return { reinicio, ultimo, restaurar, descartar, olvidar }
 }
