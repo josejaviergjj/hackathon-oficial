@@ -60,7 +60,7 @@ export function TasaVista({ tasa, onCambio }: { tasa: Tasa | null; onCambio: (t:
         disabled={!enLinea || ocupado}
         onClick={() => hacer(tasaAutomatica, 'Tasa automática del BCV activada.')}
       >
-        🔄 Volver a automática (BCV)
+        Volver a automática (BCV)
       </button>
       {!enLinea && <p className="aviso">Sin conexión: la caja usa la última tasa guardada.</p>}
       {mensaje && <p className={mensaje.tipo}>{mensaje.texto}</p>}

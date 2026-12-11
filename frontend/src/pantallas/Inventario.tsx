@@ -16,6 +16,7 @@ import { aNumero, bs, r2, STOCK_MINIMO, stockBajo, usd } from '../formato'
 import { LISTA_BASE } from '../precios'
 import { useRed } from '../red'
 import type { ListaPrecios, Producto, Tasa } from '../tipos'
+import { Icono } from '../iconos'
 
 interface Borrador {
   nombre: string
@@ -34,7 +35,7 @@ const aBorrador = (p: Producto): Borrador => ({
   stockMinimo: String(p.stockMinimo ?? STOCK_MINIMO),
   precios: Object.fromEntries(Object.entries(p.precios ?? {}).map(([k, v]) => [k, String(v)])),
 })
-const VACIO: Borrador = { nombre: '', emoji: '🛍️', precioUsd: '', stock: '', stockMinimo: String(STOCK_MINIMO), precios: {} }
+const VACIO: Borrador = { nombre: '', emoji: '', precioUsd: '', stock: '', stockMinimo: String(STOCK_MINIMO), precios: {} }
 const entero = (texto: string, porDefecto = 0) => (texto.trim() ? Math.max(0, Math.floor(aNumero(texto))) : porDefecto)
 
 /** Inventario del stand: crear, editar precio/stock, borrar, y listas de precios. */
@@ -96,7 +97,7 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
       () =>
         crearProducto(standId, {
           nombre: nuevo.nombre.trim(),
-          emoji: nuevo.emoji || '🛍️',
+          emoji: nuevo.emoji,
           precioUsd: r2(aNumero(nuevo.precioUsd)),
           stock: entero(nuevo.stock),
           stockMinimo: entero(nuevo.stockMinimo, STOCK_MINIMO),
@@ -146,7 +147,7 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
                 aria-label={`Borrar lista ${l.nombre}`}
                 onClick={() => confirm(`¿Borrar la lista «${l.nombre}»?`) && hacer(() => borrarLista(l.id), 'Lista borrada.')}
               >
-                ✕
+                <Icono nombre="cerrar" tam={16} />
               </button>
             </span>
           ))}
@@ -166,7 +167,6 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
       <form className="tarjeta" onSubmit={crear}>
         <h3>Nuevo producto</h3>
         <div className="form-producto">
-          <label>Emoji<input value={nuevo.emoji} onChange={(e) => setNuevo({ ...nuevo, emoji: e.target.value })} maxLength={4} /></label>
           <label>Nombre<input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} required /></label>
           <label>Precio $<input inputMode="decimal" value={nuevo.precioUsd} onChange={(e) => setNuevo({ ...nuevo, precioUsd: e.target.value })} required /></label>
           <label>Stock<input inputMode="numeric" value={nuevo.stock} onChange={(e) => setNuevo({ ...nuevo, stock: e.target.value })} required /></label>

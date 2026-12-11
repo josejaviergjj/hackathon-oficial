@@ -1601,3 +1601,39 @@ a.whatsapp {
     padding: 0;
   }
 }
+
+/* Monograma del producto (en lugar del emoji) */
+.monograma {
+  display: grid;
+  place-items: center;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  font-size: 1rem;
+}
+.producto-caja__emoji.monograma {
+  font-size: 1rem;
+}
+/* Punto de estado (en lugar de los círculos de colores) */
+.punto-estado {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.15rem;
+  border-radius: 50%;
+  vertical-align: 0.05em;
+  background: var(--muted);
+}
+.punto-estado--al_dia {
+  background: var(--ok);
+}
+.punto-estado--subiendo {
+  background: var(--warn);
+}
+.punto-estado--sin_conexion {
+  background: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
+}
+.punto-estado--sin_cajas {
+  background: transparent;
+  border: 2px solid var(--muted);
+}

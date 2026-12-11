@@ -44,6 +44,7 @@ const TRAZOS: Record<string, ReactNode> = {
   ),
   tasa: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
   salir: <path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9" />,
+  campana: <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0M12 3v2" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   cerrar: <path d="M6 6l12 12M18 6 6 18" />,
 }

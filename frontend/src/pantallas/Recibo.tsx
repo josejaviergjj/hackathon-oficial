@@ -30,7 +30,7 @@ export function Recibo({ datos: d, config, onCerrar }: { datos: DatosRecibo; con
             </tbody>
           </table>
           {d.descuentoUsd > 0 && (
-            <div className="recibo__fila"><span>🎁 Premio del pasaporte</span><span>−{usd(d.descuentoUsd)}</span></div>
+            <div className="recibo__fila"><span>Premio del pasaporte</span><span>−{usd(d.descuentoUsd)}</span></div>
           )}
           <div className="recibo__total">
             <span>Total</span>
@@ -69,7 +69,7 @@ export function Recibo({ datos: d, config, onCerrar }: { datos: DatosRecibo; con
           >
             Compartir por WhatsApp
           </a>
-          <button onClick={() => window.print()}>🖨️ Imprimir</button>
+          <button onClick={() => window.print()}>Imprimir</button>
           <button className="primario" onClick={onCerrar}>Listo</button>
         </div>
       </div>

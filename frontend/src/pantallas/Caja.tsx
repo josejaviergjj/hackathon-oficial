@@ -14,6 +14,8 @@ import { Cobro } from './Cobro'
 import { PasaporteCaja, type TarjetaVenta } from './PasaporteCaja'
 import { PanelPedidos, usePedidos } from './Pedidos'
 import { Recibo } from './Recibo'
+import { Icono } from '../iconos'
+import { Monograma } from '../monograma'
 
 interface Props {
   standId: string
@@ -157,7 +159,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
               limpiarNuevos()
             }}
           >
-            🛎️ Pedidos ({pedidos.length}){nuevos > 0 && ` · ${nuevos} nuevo${nuevos === 1 ? '' : 's'}`}
+            <Icono nombre="campana" tam={16} /> Pedidos ({pedidos.length}){nuevos > 0 && ` · ${nuevos} nuevo${nuevos === 1 ? '' : 's'}`}
           </button>
         </div>
         {verPedidos && (
@@ -192,7 +194,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
                 onClick={() => cambiar(p, 1)}
               >
                 {enCarrito > 0 && <span className="producto-caja__cuenta">{enCarrito}</span>}
-                <span className="producto-caja__emoji">{p.emoji}</span>
+                <Monograma nombre={p.nombre} className="producto-caja__emoji" />
                 <span className="producto-caja__nombre">{p.nombre}</span>
                 <span className="producto-caja__precio">{usd(precio)}</span>
                 <span className="producto-caja__bs">{bs(r2(precio * bsPorUsd))}</span>
@@ -209,7 +211,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         <h2>Carrito</h2>
         {pedido && (
           <div className="pedido-en-carrito">
-            <span>🛎️ Pedido <strong>{pedido.numero}</strong> · {pedido.cliente.nombre}</span>
+            <span>Pedido <strong>{pedido.numero}</strong> · {pedido.cliente.nombre}</span>
             <button
               aria-label="Dejar de cobrar este pedido"
               onClick={() => {
@@ -218,9 +220,9 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
                 setVentaId(null)
               }}
             >
-              ✕
+              <Icono nombre="cerrar" tam={16} />
             </button>
-            {pedido.nota && <span className="pequeno">📝 {pedido.nota}</span>}
+            {pedido.nota && <span className="pequeno">Nota: {pedido.nota}</span>}
           </div>
         )}
         {items.length === 0 && <p className="muted">Toca un producto para agregarlo.</p>}
@@ -230,7 +232,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
           return (
             <div key={p.id} className="linea">
               <span>
-                {p.emoji} {p.nombre}
+                {p.nombre}
                 <br />
                 <span className="muted pequeno">{usd(precioDe(p, listaId))} c/u</span>
               </span>
@@ -259,7 +261,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         {descuento.usd > 0 && (
           <div className="linea-descuento">
             <span>Subtotal {usd(subtotal)}</span>
-            <span>🎁 −{usd(descuento.usd)}</span>
+            <span>Premio −{usd(descuento.usd)}</span>
           </div>
         )}
         <div className="total">

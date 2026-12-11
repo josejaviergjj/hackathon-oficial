@@ -81,7 +81,7 @@ function Alertas({ alertas }: { alertas: Alerta[] }) {
   if (alertas.length === 0) return null
   return (
     <section className="tarjeta rechazadas">
-      <h3>⚠️ Alertas</h3>
+      <h3>Alertas</h3>
       <ul>
         {alertas.map((a) => (
           <li key={a.ventaId + a.codigo}>
@@ -98,7 +98,7 @@ function ListaStockBajo({ items, conStand }: { items?: StockBajo[]; conStand?: (
   if (!items?.length) return null
   return (
     <section className="tarjeta stock-bajo">
-      <h3>📦 Stock bajo</h3>
+      <h3>Stock bajo</h3>
       <ul>
         {items.map((p) => (
           <li key={p.productoId}>
@@ -151,7 +151,7 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
           <ListaStockBajo items={r.stockBajo} />
           {r.caja && (
             <section className="tarjeta">
-              <h3>{r.caja.cerradaEn ? '🔒 Último cierre de caja' : '🟢 Caja abierta'}</h3>
+              <h3>{r.caja.cerradaEn ? 'Último cierre de caja' : 'Caja abierta'}</h3>
               <div className="dos">
                 <Cifra titulo="Debería haber" valor={usd(r.caja.esperado.USD)} detalle={bs(r.caja.esperado.BS)} />
                 {r.caja.contado && r.caja.diferencia ? (

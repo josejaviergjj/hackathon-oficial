@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { aUsd, calcularVuelto, deUsd, resumirPagos, TOLERANCIA_USD, validarCobro } from '../cobro'
 import { aNumero, bs, r2, usd } from '../formato'
 import type { Config, Moneda, Pago, ParteVuelto } from '../tipos'
+import { Icono } from '../iconos'
 
 interface Props {
   totalUsd: number
@@ -85,7 +86,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
 
   return (
     <div className="cobro">
-      {totalCero && <p className="exito">🎁 El premio cubre todo: no hay que cobrar nada.</p>}
+      {totalCero && <p className="exito">El premio cubre todo: no hay que cobrar nada.</p>}
       <h3>Pagos</h3>
       {lineas.map((l) => {
         const m = metodos.find((x) => x.id === l.metodo)
@@ -112,7 +113,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
                   aria-label="Quitar pago"
                   onClick={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={16} />
                 </button>
               )}
             </div>

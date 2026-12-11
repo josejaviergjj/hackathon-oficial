@@ -4,6 +4,7 @@ import { mensajeErrorVenta } from '../cobro'
 import { usd } from '../formato'
 import { codigoLimpio } from '../descuentoPremio'
 import type { Pasaporte, PremioConsultado } from '../tipos'
+import { Icono } from '../iconos'
 
 /** Pasaporte elegido para la venta. Sin internet va solo el código: el sello se pone al subir. */
 export interface TarjetaVenta {
@@ -70,7 +71,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
   if (!abierto && !tarjeta && !premio)
     return (
       <button className="pasaporte-abrir" onClick={() => setAbierto(true)}>
-        🎫 Pasaporte de la feria
+        <Icono nombre="pasaporte" tam={16} /> Pasaporte de la feria
       </button>
     )
 
@@ -78,9 +79,9 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
   return (
     <div className="pasaporte-caja">
       <div className="pasaporte-caja__titulo">
-        <strong>🎫 Pasaporte</strong>
+        <strong>Pasaporte de la feria</strong>
         {!tarjeta && !premio && (
-          <button aria-label="Cerrar pasaporte" onClick={() => setAbierto(false)}>✕</button>
+          <button aria-label="Cerrar pasaporte" onClick={() => setAbierto(false)}><Icono nombre="cerrar" tam={16} /></button>
         )}
       </div>
 
@@ -104,7 +105,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
               </>
             )}
           </span>
-          <button aria-label="Quitar pasaporte" onClick={() => onTarjeta(null)}>✕</button>
+          <button aria-label="Quitar pasaporte" onClick={() => onTarjeta(null)}><Icono nombre="cerrar" tam={16} /></button>
         </div>
       ) : (
         <form
@@ -129,14 +130,14 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
       {premio ? (
         <div className="pasaporte-caja__elegido pasaporte-caja__premio">
           <span>
-            🎁 <strong>{premio.titulo}</strong> · {premio.cliente.nombre}
+            Premio: <strong>{premio.titulo}</strong> · {premio.cliente.nombre}
             <br />
             <span className={`pequeno ${errorDescuento ? 'error' : 'muted'}`}>
               {errorDescuento ??
                 (premio.tipo === 'personalizada' ? 'Se entrega aparte: no rebaja el total.' : `Descuento: −${usd(descuentoUsd)}`)}
             </span>
           </span>
-          <button aria-label="Quitar premio" onClick={() => onPremio(null)}>✕</button>
+          <button aria-label="Quitar premio" onClick={() => onPremio(null)}><Icono nombre="cerrar" tam={16} /></button>
         </div>
       ) : enLinea ? (
         <form

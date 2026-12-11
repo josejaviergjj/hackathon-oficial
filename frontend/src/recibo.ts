@@ -84,10 +84,10 @@ export function reciboDeLocal(v: VentaNueva, productos: Producto[], stand: strin
 /** "¡Sello puesto!" / "¡Ganó un premio!" para el recibo. */
 export function mensajesPasaporte(d: DatosRecibo): string[] {
   if (!d.tarjetaCodigo) return []
-  if (d.sellosGanados === null) return [`🎫 Pasaporte ${d.tarjetaCodigo}: el sello se pone al subir la venta.`]
+  if (d.sellosGanados === null) return [`Pasaporte ${d.tarjetaCodigo}: el sello se pone al subir la venta.`]
   return [
-    d.sellosGanados > 0 ? `🎫 ¡Sello puesto en el pasaporte ${d.tarjetaCodigo}!` : `🎫 Pasaporte ${d.tarjetaCodigo}: este stand ya estaba sellado.`,
-    ...(d.premiosGanados.length ? [`🎁 ¡Ganó un premio! Código: ${d.premiosGanados.join(', ')}`] : []),
+    d.sellosGanados > 0 ? `¡Sello puesto en el pasaporte ${d.tarjetaCodigo}!` : `Pasaporte ${d.tarjetaCodigo}: este stand ya estaba sellado.`,
+    ...(d.premiosGanados.length ? [`¡Ganó un premio! Código: ${d.premiosGanados.join(', ')}`] : []),
   ]
 }
 
@@ -99,7 +99,7 @@ export const nombreMetodo = (config: Config | null, id: string) =>
 export function textoRecibo(d: DatosRecibo, config: Config | null): string {
   const fecha = new Date(d.hechaEn).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })
   const filas = [
-    `🧾 *${d.stand}*`,
+    `*${d.stand}*`,
     `Recibo #${d.numero} · ${fecha}`,
     d.anulada ? `*ANULADA*: ${d.anulada.motivo}` : '',
     '',

@@ -5,11 +5,11 @@ import type { DispositivoEstado, EstadoDispositivos, EstadoStandSync, Sincroniza
 
 const CADA_MS = 5000
 
-const ESTADOS: Record<EstadoStandSync, { icono: string; texto: string }> = {
-  al_dia: { icono: '🟢', texto: 'Al día' },
-  subiendo: { icono: '🟡', texto: 'Subiendo ventas' },
-  sin_conexion: { icono: '🔴', texto: 'Sin conexión' },
-  sin_cajas: { icono: '⚪', texto: 'Sin cajas abiertas' },
+const ESTADOS: Record<EstadoStandSync, string> = {
+  al_dia: 'Al día',
+  subiendo: 'Subiendo ventas',
+  sin_conexion: 'Sin conexión',
+  sin_cajas: 'Sin cajas abiertas',
 }
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })
@@ -108,7 +108,7 @@ export function PanelSincronizacion() {
                 <header className="sync-stand__cabecera">
                   <strong>{s.nombre}</strong>
                   <span className="sync-stand__estado">
-                    {ESTADOS[s.estado].icono} {ESTADOS[s.estado].texto}
+                    <span className={`punto-estado punto-estado--${s.estado}`} aria-hidden="true" /> {ESTADOS[s.estado]}
                   </span>
                 </header>
                 {s.dispositivos.length === 0 ? (
@@ -117,7 +117,7 @@ export function PanelSincronizacion() {
                   <ul className="sync-cajas">
                     {s.dispositivos.map((d) => (
                       <li key={d.dispositivoId} className={d.estado === 'sin_conexion' ? 'error' : ''}>
-                        <span>{d.estado === 'en_linea' ? '🟢' : '🔴'} {d.nombre}</span>
+                        <span><span className={`punto-estado punto-estado--${d.estado === 'en_linea' ? 'al_dia' : 'sin_conexion'}`} aria-hidden="true" /> {d.nombre}</span>
                         <span className="pequeno">{textoCaja(d)}</span>
                       </li>
                     ))}
@@ -146,7 +146,7 @@ export function PanelSincronizacion() {
                       <strong>{s.stand}</strong> · {textoSubida(s)}
                       {s.rechazos.map((r) => (
                         <span key={r.id} className="error pequeno sync-subidas__rechazo">
-                          ✕ {r.codigo}: {r.error}
+                          Rechazada · {r.codigo}: {r.error}
                         </span>
                       ))}
                     </span>

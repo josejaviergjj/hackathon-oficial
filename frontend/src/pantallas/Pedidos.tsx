@@ -8,8 +8,8 @@ import type { Pedido } from '../tipos'
 const ABIERTOS: Pedido['estado'][] = ['pendiente', 'aceptado', 'listo']
 const TEXTO: Record<Pedido['estado'], string> = {
   pendiente: '🆕 Nuevo',
-  aceptado: '👩‍🍳 Preparando',
-  listo: '✅ Listo para entregar',
+  aceptado: 'Preparando',
+  listo: 'Listo para entregar',
   cobrado: 'Cobrado',
   cancelado: 'Cancelado',
 }
@@ -124,7 +124,7 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
               <li key={l.productoId}>{l.cantidad} × {l.nombre}</li>
             ))}
           </ul>
-          {p.nota && <p className="pedido__nota">📝 {p.nota}</p>}
+          {p.nota && <p className="pedido__nota">Nota: {p.nota}</p>}
           <div className="pedido__pie">
             <strong>{usd(p.totalUsd)}</strong>
             <div className="acciones">

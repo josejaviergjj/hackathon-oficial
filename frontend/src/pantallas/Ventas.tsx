@@ -77,7 +77,7 @@ export function Ventas({ standId, standNombre, config }: { standId: string; stan
                 <strong>{hora(v.hechaEn)} · #{d.numero}</strong>
                 <span className="muted pequeno">{d.lineas.map((l) => `${l.cantidad} ${l.nombre}`).join(', ')}</span>
               </div>
-              <span className="etiqueta etiqueta--aviso">⏳ por subir</span>
+              <span className="etiqueta etiqueta--aviso">Por subir</span>
               <strong className="venta__total">{usd(d.totalUsd)}</strong>
               <div className="acciones">
                 <button onClick={() => setRecibo(d)}>Recibo</button>

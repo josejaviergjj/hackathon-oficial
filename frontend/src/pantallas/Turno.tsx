@@ -13,7 +13,7 @@ function Diferencia({ d, moneda }: { d: number; moneda: Moneda }) {
   const cuadra = Math.abs(d) < 0.01
   return (
     <strong className={cuadra ? 'exito' : d < 0 ? 'error' : 'aviso'}>
-      {cuadra ? '✔ Cuadra' : d < 0 ? `Falta ${enMoneda(-d, moneda)}` : `Sobra ${enMoneda(d, moneda)}`}
+      {cuadra ? 'Cuadra' : d < 0 ? `Falta ${enMoneda(-d, moneda)}` : `Sobra ${enMoneda(d, moneda)}`}
     </strong>
   )
 }
@@ -108,7 +108,7 @@ export function Turno({ standId }: { standId: string }) {
 
       {estado && !abierta && (
         <form className="tarjeta turno" onSubmit={abrir}>
-          <h3>🔓 Abrir caja</h3>
+          <h3>Abrir caja</h3>
           <p className="muted pequeno">¿Con cuánto efectivo empiezas para dar vuelto?</p>
           <div className="dos">
             <label>Fondo en $<input inputMode="decimal" placeholder="0,00" value={fondo.USD} onChange={(e) => setFondo({ ...fondo, USD: e.target.value })} /></label>
@@ -121,7 +121,7 @@ export function Turno({ standId }: { standId: string }) {
       {abierta && (
         <>
           <div className="tarjeta turno">
-            <h3>🟢 Caja abierta desde las {hora(abierta.abiertaEn)}</h3>
+            <h3>Caja abierta desde las {hora(abierta.abiertaEn)}</h3>
             <div className="cifras">
               <div className="cifra"><span className="muted pequeno">Fondo</span><strong>{usd(abierta.fondo.USD)}</strong><span>{bs(abierta.fondo.BS)}</span></div>
               <div className="cifra"><span className="muted pequeno">Debería haber</span><strong>{usd(abierta.esperado.USD)}</strong><span>{bs(abierta.esperado.BS)}</span></div>
@@ -131,7 +131,7 @@ export function Turno({ standId }: { standId: string }) {
           </div>
 
           <form className="tarjeta turno" onSubmit={cerrar}>
-            <h3>🔒 Cerrar caja</h3>
+            <h3>Cerrar caja</h3>
             <p className="muted pequeno">Cuenta el efectivo y escribe cuánto hay.</p>
             <div className="dos">
               <label>Contado en $<input inputMode="decimal" placeholder={String(abierta.esperado.USD)} value={contado.USD} onChange={(e) => setContado({ ...contado, USD: e.target.value })} /></label>

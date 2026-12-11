@@ -56,7 +56,7 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
               <strong>{s.nombre}</strong>
               <div className="muted pequeno">{s.emprendedor} · {s.id}</div>
             </div>
-            <button onClick={() => onVerReporte(s.id)}>📊 Reporte del día</button>
+            <button onClick={() => onVerReporte(s.id)}>Reporte del día</button>
           </div>
         ))}
       </div>

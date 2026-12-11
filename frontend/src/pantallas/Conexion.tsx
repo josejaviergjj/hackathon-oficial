@@ -20,7 +20,7 @@ export function IndicadorConexion() {
           disabled={!enLinea || sincronizando}
           title={ultimoError ?? 'Subir ahora'}
         >
-          {sincronizando ? 'Subiendo…' : `⏳ ${cola.length} ${cola.length === 1 ? 'venta' : 'ventas'} por subir`}
+          {sincronizando ? 'Subiendo…' : `${cola.length} ${cola.length === 1 ? 'venta' : 'ventas'} por subir`}
         </button>
       )}
       <label className="interruptor pequeno">
@@ -38,7 +38,7 @@ export function AvisoRechazadas({ standId }: { standId: string }) {
   return (
     <div className="tarjeta rechazadas" role="alert">
       <strong>
-        ⚠️ {rechazadas.length === 1 ? 'Una venta hecha sin internet fue rechazada' : `${rechazadas.length} ventas hechas sin internet fueron rechazadas`}
+        {rechazadas.length === 1 ? 'Una venta hecha sin internet fue rechazada' : `${rechazadas.length} ventas hechas sin internet fueron rechazadas`}
       </strong>
       <ul>
         {rechazadas.map((r) => (
