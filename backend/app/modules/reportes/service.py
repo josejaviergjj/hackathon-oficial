@@ -146,6 +146,16 @@ def reporte_general(fecha: str | None) -> dict:
             "stands": por_stand, "stockBajo": bajos}
 
 
+def _detalle_intento(numero: str, intento: dict) -> str:
+    motivo = intento.get("motivo", "referencia")
+    if motivo == "captura":
+        return f"Pedido {numero}: el comprador mandó una captura que ya estaba en otro pago"
+    if motivo == "parecido":
+        return (f"Pedido {numero}: posible pago repetido (mismo monto y banco que el pedido "
+                f"{intento.get('parecidoA')} hace pocos minutos, ref. {intento['referencia']})")
+    return f"Pedido {numero}: el comprador reportó la referencia {intento['referencia']}, que ya estaba usada"
+
+
 def _con_intentos(resumen: dict, fecha: str, stand_id: str | None = None) -> dict:
     """Suma a las alertas los pagos móviles reportados desde el QR con una referencia ya usada."""
     with almacen.leer() as db:
@@ -156,6 +166,5 @@ def _con_intentos(resumen: dict, fecha: str, stand_id: str | None = None) -> dic
                 resumen["alertas"].append({
                     "ventaId": None, "pedidoId": pedido["id"], "standId": pedido["standId"],
                     "codigo": "PAGO_REPORTADO_REPETIDO",
-                    "detalle": f"Pedido {pedido['numero']}: el comprador reportó la referencia "
-                               f"{intento['referencia']}, que ya estaba usada"})
+                    "detalle": _detalle_intento(pedido["numero"], intento)})
     return resumen

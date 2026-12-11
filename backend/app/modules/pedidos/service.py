@@ -24,7 +24,8 @@ queda anotado (sale como alerta en el reporte). El stand lo ve en Pedidos, lo
 verifica o lo rechaza, y al cobrar la caja manda esa referencia en la venta.
 """
 
-from datetime import datetime
+import hashlib
+from datetime import datetime, timedelta
 
 from app.core.config import ZONA
 from app.core.deps import Usuario, exigir_acceso_al_stand
@@ -129,14 +130,35 @@ def marcar_cobrado(db: dict, pedido_id: str | None, venta: dict) -> None:
         pedido.update({"estado": "cobrado", "ventaId": venta["id"], "actualizadoEn": _ahora()})
 
 
-def pedido_con_referencia(db: dict, referencia: str, sin_contar: str | None = None) -> dict | None:
-    """Otro pedido cuyo comprador ya reportó esa referencia (y no fue rechazada)."""
+def normalizar_referencia(referencia: str) -> str:
+    """«00-4512 33» y «451233» son la misma referencia: sin espacios, guiones ni ceros a la izquierda."""
+    return "".join(ch for ch in referencia if ch.isalnum()).upper().lstrip("0")
+
+
+def huella_de_captura(captura: str | None) -> str | None:
+    """SHA-256 de la imagen del comprobante: la misma captura da la misma huella."""
+    if not captura:
+        return None
+    return hashlib.sha256(captura.split(",", 1)[-1].encode()).hexdigest()
+
+
+def _pagos_vigentes(db: dict, sin_contar: str | None):
     for pedido in db["pedidos"].values():
         pago = pedido.get("pagoReportado")
-        if (pago and pedido["id"] != sin_contar and pago["referencia"] == referencia
-                and pago["estado"] != "rechazado"):
-            return pedido
-    return None
+        if pago and pedido["id"] != sin_contar and pago["estado"] != "rechazado":
+            yield pedido, pago
+
+
+def pedido_con_referencia(db: dict, referencia: str, sin_contar: str | None = None) -> dict | None:
+    """Otro pedido cuyo comprador ya reportó esa referencia (y no fue rechazada)."""
+    buscada = normalizar_referencia(referencia)
+    return next((p for p, pago in _pagos_vigentes(db, sin_contar)
+                 if normalizar_referencia(pago["referencia"]) == buscada), None)
+
+
+def referencia_usada_en_venta(db: dict, referencia: str) -> bool:
+    buscada = normalizar_referencia(referencia)
+    return any(normalizar_referencia(r) == buscada for r in db["referencias_pago_movil"])
 
 
 def reportar_pago(pedido_id: str, datos: dict) -> dict:
@@ -157,12 +179,29 @@ def reportar_pago(pedido_id: str, datos: dict) -> dict:
                        if m["id"] == datos["metodo"] and m["pideReferencia"] and m["aDistancia"]), None)
         if not metodo:
             raise ErrorDeNegocio("Ese método de pago no se puede reportar en este stand.", "METODO_INVALIDO")
+        previo = pedido.get("pagoReportado")
+        if previo and previo["estado"] != "rechazado":
+            raise ErrorDeNegocio("Ya reportaste el pago de este pedido: el stand lo está verificando.",
+                                 "PAGO_YA_REPORTADO", 409)
+        huella = huella_de_captura(datos.get("captura"))
         otro = pedido_con_referencia(db, referencia, sin_contar=pedido_id)
-        if referencia in db["referencias_pago_movil"] or otro:
+        misma_captura = huella and next((p for p, pago in _pagos_vigentes(db, pedido_id)
+                                         if pago.get("huella") == huella), None)
+        if referencia_usada_en_venta(db, referencia) or otro or misma_captura:
             # Se anota el intento (para la alerta del reporte) y se rechaza al salir de la transacción.
-            pedido.setdefault("intentosRepetidos", []).append({"referencia": referencia, "en": _ahora()})
-            repetida = referencia
+            pedido.setdefault("intentosRepetidos", []).append(
+                {"referencia": referencia, "en": _ahora(), "motivo": "captura" if misma_captura and not otro else "referencia"})
+            repetida = "captura" if misma_captura and not otro and not referencia_usada_en_venta(db, referencia) else referencia
         else:
+            # Otra referencia, pero mismo monto y banco hace menos de 10 min en otro pedido: se acepta con aviso.
+            hace_poco = (datetime.now(ZONA) - timedelta(minutes=10)).isoformat()
+            banco = (datos.get("banco") or "").strip().lower()
+            for p, pago in _pagos_vigentes(db, pedido_id):
+                if (pago["metodo"] == datos["metodo"] and abs(pago["monto"] - datos["monto"]) < 0.01
+                        and (pago.get("banco") or "").strip().lower() == banco and pago["en"] >= hace_poco):
+                    pedido.setdefault("intentosRepetidos", []).append(
+                        {"referencia": referencia, "en": _ahora(), "motivo": "parecido", "parecidoA": p["numero"]})
+                    break
             tasas = tasas_actuales(db)
             monto_usd = r2(a_usd(datos["monto"], metodo["moneda"], tasas)) if metodo["moneda"] in tasas else None
             pedido["pagoReportado"] = {
@@ -170,12 +209,14 @@ def reportar_pago(pedido_id: str, datos: dict) -> dict:
                 "monto": r2(datos["monto"]), "montoUsd": monto_usd, "referencia": referencia,
                 "banco": (datos.get("banco") or "").strip() or None,
                 "telefono": (datos.get("telefono") or "").strip() or None,
-                "captura": datos.get("captura"), "en": _ahora(), "estado": "por_verificar",
+                "captura": datos.get("captura"), "huella": huella, "en": _ahora(), "estado": "por_verificar",
                 "revisadoPor": None, "motivo": None,
                 "faltaUsd": r2(pedido["totalUsd"] - monto_usd) if monto_usd is not None else None,
             }
             pedido["actualizadoEn"] = _ahora()
             resultado = dict(pedido)
+    if repetida == "captura":
+        raise ErrorDeNegocio("Ese comprobante (la misma captura) ya fue usado en otro pago.", "PAGO_MOVIL_REPETIDO", 409)
     if repetida:
         raise ErrorDeNegocio(f"La referencia {repetida} ya fue usada en otro pago. Revisa el comprobante.",
                              "PAGO_MOVIL_REPETIDO", 409)
