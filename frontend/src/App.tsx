@@ -25,8 +25,9 @@ import { setMonedas } from './monedas'
 import { Cuentas, CuentasFeria } from './pantallas/Cuentas'
 import { Monedas } from './pantallas/Monedas'
 import { useCadaRato } from './vivo'
+import FeriaPublica from './feria/FeriaPublica'
 
-type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general' | 'cuentas' | 'monedas'
+type Vista = 'feria' | 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general' | 'cuentas' | 'monedas'
 
 interface ItemMenu {
   id: Vista
@@ -54,6 +55,7 @@ const MENU: Record<Rol, { grupo: string; items: ItemMenu[] }[]> = {
         { id: 'reporte', texto: 'Reporte del día', icono: 'reporte', ayuda: 'Lo vendido hoy, por método y moneda.' },
         { id: 'cuentas', texto: 'Cuentas', icono: 'cuentas', ayuda: 'Dónde está el dinero: saldo de cada cuenta, ingresos, retiros y transferencias.' },
         { id: 'monedas', texto: 'Métodos de pago', icono: 'monedas', ayuda: 'Los métodos propios de tu stand (Zelle, punto de venta…).' },
+        { id: 'feria', texto: 'Página de la feria', icono: 'feria', ayuda: 'Así ven los compradores tu tienda junto a las demás.' },
       ],
     },
   ],
@@ -65,6 +67,7 @@ const MENU: Record<Rol, { grupo: string; items: ItemMenu[] }[]> = {
         { id: 'sync', texto: 'Sincronización', icono: 'sync', ayuda: 'Qué caja está sin internet y cuánto le falta subir.' },
         { id: 'stands', texto: 'Stands', icono: 'stands', ayuda: 'Emprendedores de la feria y sus reportes.' },
         { id: 'cuentas', texto: 'Cuentas', icono: 'cuentas', ayuda: 'Cuánto dinero tiene cada stand y en qué cuenta.' },
+        { id: 'feria', texto: 'Página de la feria', icono: 'feria', ayuda: 'Todos los stands como los ven los compradores.' },
       ],
     },
     {
@@ -299,6 +302,15 @@ function App() {
             {actual === 'cuentas' && (usuario.standId ? <Cuentas standId={usuario.standId} config={config} /> : <CuentasFeria config={config} />)}
             {actual === 'monedas' && <Monedas standId={usuario.standId} onCambio={refrescar} />}
             {actual === 'general' && <ReporteGeneralVista config={config} onVerStand={setStandVisto} />}
+            {actual === 'feria' && (
+              <div className="feria-en-app">
+                <div className="feria-en-app__barra">
+                  <span className="muted pequeno">La misma página que abren los compradores en <strong>/feria</strong>.</span>
+                  <a className="boton boton-catalogo" href="/feria" target="_blank" rel="noreferrer">Abrir en pestaña ↗</a>
+                </div>
+                <FeriaPublica enApp />
+              </div>
+            )}
           </>
         )}
       </main>

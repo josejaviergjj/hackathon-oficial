@@ -1027,3 +1027,14 @@
     transition: none !important;
   }
 }
+
+/* ---------- Dentro de la app (barra lateral de la caja, #39) ---------- */
+.fe.fe--en-app {
+  min-height: 0;
+  padding-bottom: 5rem;
+  border-radius: var(--radio, 16px);
+  background: transparent;
+}
+.fe--en-app .fe-hero {
+  border-radius: var(--radio, 16px);
+}

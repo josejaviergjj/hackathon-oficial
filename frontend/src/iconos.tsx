@@ -57,6 +57,12 @@ const TRAZOS: Record<string, ReactNode> = {
   ),
   salir: <path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9" />,
   campana: <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0M12 3v2" />,
+  feria: (
+    <>
+      <path d="M3 9 12 4l9 5M4 9v11h16V9M9 20v-5h6v5" />
+      <path d="M8 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0" />
+    </>
+  ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   cerrar: <path d="M6 6l12 12M18 6 6 18" />,
 }

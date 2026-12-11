@@ -3508,3 +3508,17 @@ a.boton.boton-catalogo:hover {
   color: #fff;
   font-weight: 600;
 }
+
+/* ---------- #39 La página de la feria dentro de la app ---------- */
+.feria-en-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.feria-en-app__barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}

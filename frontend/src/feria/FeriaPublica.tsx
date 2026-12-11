@@ -46,8 +46,12 @@ const leerLocal = <T,>(clave: string, porDefecto: T): T => {
   }
 }
 
-/** /feria: todos los stands, buscador de toda la feria y un solo carrito para pedir en varios. */
-export default function FeriaPublica() {
+/**
+ * /feria: todos los stands, buscador de toda la feria y un solo carrito para pedir en varios.
+ * Con `enApp` se muestra dentro de la app (barra lateral y cabecera de la caja): sin los
+ * enlaces para entrar a la caja, porque ya se está dentro.
+ */
+export default function FeriaPublica({ enApp = false }: { enApp?: boolean } = {}) {
   const [datos, setDatos] = useState<DatosFeria | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
@@ -88,7 +92,10 @@ export default function FeriaPublica() {
   }
 
   useEffect(() => {
-    document.title = 'Feria de emprendedores'
+    if (!enApp) document.title = 'Feria de emprendedores' // dentro de la app el título es el de la caja
+  }, [enApp])
+
+  useEffect(() => {
     getFeria()
       .then(setDatos)
       .catch((e) => setError(e instanceof Error ? e.message : String(e)))
@@ -179,7 +186,7 @@ export default function FeriaPublica() {
   const standAbierto = conProductos.find((s) => s.id === abierto) ?? null
 
   return (
-    <main className="fe">
+    <main className={`fe ${enApp ? 'fe--en-app' : ''}`}>
       <header className="fe-hero">
         <div className="fe-hero__contenido">
           <div className="fe-hero__barra">
@@ -190,7 +197,7 @@ export default function FeriaPublica() {
               <small>{feria.lugar ?? 'Para ferias de emprendedores'}</small>
             </span>
           </span>
-          <a className="fe-entrar" href="/entrar">{haySesion ? 'Ir a mi caja' : 'Entrar a mi caja'} <Flecha /></a>
+          {!enApp && <a className="fe-entrar" href="/entrar">{haySesion ? 'Ir a mi caja' : 'Entrar a mi caja'} <Flecha /></a>}
           </div>
           <h1>{feria.nombre}</h1>
           <p className="fe-hero__eslogan">
@@ -318,7 +325,7 @@ export default function FeriaPublica() {
 
       <footer className="fe-pie">
         <span>Un solo carrito para toda la feria: se crea un pedido en cada tienda y pagas desde tu teléfono o en el stand.</span>
-        <a href="/entrar">¿Tienes un stand? Entra a tu caja <Flecha /></a>
+        {!enApp && <a href="/entrar">¿Tienes un stand? Entra a tu caja <Flecha /></a>}
       </footer>
 
       {cantidad > 0 && !verCarrito && !standAbierto && (
