@@ -12,7 +12,12 @@ Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
 ## Reglas de dinero (las mismas en front y back)
 
 - **Los precios se guardan en USD.** El precio en Bs = `precioUsd × tasa`.
-- **Tasa del día** = bolívares por 1 USD. La pone el organizador.
+- **Tasa del día** = bolívares por 1 USD. **Se lee sola del BCV** (al arrancar y cada hora,
+  comparando dos fuentes). El organizador puede fijarla a mano y luego volver a automática.
+- **Listas de precios:** cada stand puede tener listas como "Mayor" o "Estudiante" (máx. 8).
+  La lista `base` ("Detal") es el `precioUsd` del producto. Precio de un producto en una
+  lista = `producto.precios[listaId]` si existe, si no `precioUsd`. En la caja se elige la
+  lista antes de cobrar y la venta manda `listaId`.
 - **Cada venta congela la tasa** con la que se cobró: si mañana cambia, la venta de hoy no cambia.
 - Redondeo: USD y Bs a 2 decimales. Tolerancia al comparar: 0,01 USD.
 - **Cuenta que siempre debe cerrar:**
@@ -66,8 +71,10 @@ type Moneda = "USD" | "BS";
 
 interface Usuario { id: string; nombre: string; usuario: string; rol: Rol; standId: string | null }
 interface Stand { id: string; nombre: string; emprendedor: string }
-interface Producto { id: string; standId: string; nombre: string; precioUsd: number; stock: number; emoji: string }
-interface Tasa { bsPorUsd: number; actualizadaEn: string }
+interface Producto { id: string; standId: string; nombre: string; precioUsd: number; stock: number; emoji: string;
+  precios: Record<string, number> }                       // {listaId: precio USD}
+interface ListaPrecios { id: string; nombre: string; base: boolean; standId?: string } // la base tiene id "base"
+interface Tasa { bsPorUsd: number; actualizadaEn: string; modo: "automatica" | "manual"; fuente: string }
 
 interface ItemVenta { productoId: string; cantidad: number }              // lo que manda el front
 interface LineaVenta { productoId: string; nombre: string; precioUsd: number; cantidad: number; subtotalUsd: number } // lo que guarda el back (congelado)
@@ -79,6 +86,7 @@ interface VentaNueva {
   standId: string;
   hechaEn: string;       // hora del dispositivo al vender
   tasa: number;          // tasa con la que se cobró
+  listaId?: string;      // lista de precios usada (por defecto "base")
   items: ItemVenta[];
   pagos: Pago[];
   vuelto: ParteVuelto[]; // [] si no hay vuelto
@@ -124,7 +132,11 @@ Body: `{ "usuario": "arepas", "clave": "1234" }`
 200: `Tasa`
 
 ### PUT /api/tasa 🔒 (organizador)
-Body: `{ "bsPorUsd": 52.5 }` → 200: `Tasa`
+Fija la tasa a mano (pasa a `modo: "manual"` y deja de actualizarse sola).
+Body: `{ "bsPorUsd": 950 }` → 200: `Tasa`
+
+### POST /api/tasa/automatica 🔒 (organizador)
+Vuelve a leer la tasa del BCV y la deja en automática. → 200: `Tasa`
 
 ### GET /api/stands 🔒
 Organizador: todos. Emprendedor: solo el suyo. 200: `Stand[]`
@@ -133,14 +145,27 @@ Organizador: todos. Emprendedor: solo el suyo. 200: `Stand[]`
 Crea el stand y su usuario emprendedor (clave por defecto `1234`).
 Body: `{ "nombre": "Tequeños Ana", "usuario": "ana" }` → 201: `Stand`
 
+### GET /api/stands/:standId 🔒
+200: `Stand`
+
+### GET /api/stands/:standId/listas 🔒
+200: `ListaPrecios[]` (la primera siempre es `{ "id": "base", "nombre": "Detal", "base": true }`)
+
+### POST /api/stands/:standId/listas 🔒 (dueño del stand u organizador)
+Body: `{ "nombre": "Mayor" }` → 201: `ListaPrecios` · 409 `LISTA_REPETIDA` · 400 `DEMASIADAS_LISTAS`
+
+### DELETE /api/listas/:id 🔒
+204 (los precios de esa lista se borran de los productos)
+
 ### GET /api/stands/:standId/productos 🔒
 200: `Producto[]`
 
 ### POST /api/stands/:standId/productos 🔒 (dueño del stand u organizador)
-Body: `{ "nombre": "Arepa reina", "precioUsd": 3.5, "stock": 20, "emoji": "🫓" }` → 201: `Producto`
+Body: `{ "nombre": "Arepa reina", "precioUsd": 3.5, "stock": 20, "emoji": "🫓", "precios": { "l-mayor": 3 } }` → 201: `Producto`
 
 ### PATCH /api/productos/:id 🔒
-Body con cualquiera de: `nombre`, `precioUsd`, `stock`, `emoji` → 200: `Producto`
+Body con cualquiera de: `nombre`, `precioUsd`, `stock`, `emoji`, `precios`
+(`{ "l-mayor": 3 }` pone ese precio; `{ "l-mayor": null }` lo quita) → 200: `Producto`
 
 ### DELETE /api/productos/:id 🔒
 204

@@ -16,3 +16,4 @@ Una línea por avance, al final del archivo. Formato:
 - [00:14] [integ] Comprobado: https://hackathon-oficial.vercel.app (HTTP 200, apunta al backend, check Vercel OK). docs/deploy.md actualizado: deploy automático con cada push.
 - [12:04] [back] Idea definida (caja para ferias, ver CLAUDE.md) y CONTRATO.md con toda la API, incluido el modo sin internet. El backend pasa a Python + FastAPI. Diego: ya puedes empezar con datos falsos (Issues con la etiqueta front).
 - [12:08] [back] Login con roles, tasa del día y GET /config listos en Python (ver backend/README.md). Recordatorio para los 3: commits pequeños y seguidos, uno por cada parte que funcione, sin Co-Authored-By.
+- [12:11] [back] contrato: tasa automática del BCV (con modo manual) y listas de precios por stand. Ya funcionan en el backend: login, tasa, stands, productos y listas.
