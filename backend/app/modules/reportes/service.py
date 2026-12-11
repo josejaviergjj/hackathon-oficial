@@ -55,6 +55,7 @@ def _resumen(ventas: list[dict], rechazadas: list[dict], anuladas: int = 0) -> d
                 "PAGO_MOVIL_REPETIDO": f"Referencia {referencias} usada en otra venta",
                 "TARJETA_INVALIDA": "Venta sin internet con un pasaporte que no existe (no sumó sello)",
                 "RECOMPENSA_REPETIDA": f"Premio {venta.get('recompensaCodigo')} canjeado dos veces sin internet",
+                "COBRO_DISTINTO": f"Venta sin internet cobrada con un precio viejo: se registró lo cobrado ({venta['totalUsd']:.2f} $)",
             }.get(codigo, codigo)
             alertas.append({"ventaId": venta["id"], "standId": venta["standId"], "codigo": codigo, "detalle": detalle})
     for r in rechazadas:

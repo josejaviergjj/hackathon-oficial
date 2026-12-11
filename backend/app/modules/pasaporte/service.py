@@ -31,6 +31,7 @@ from datetime import datetime
 
 from app.core.deps import Usuario
 from app.core.config import ZONA
+from app.core.dinero import r2
 from app.core.errores import ErrorDeNegocio, NoEncontrado
 from app.core.ids import nuevo_id
 from app.db.almacen import almacen
@@ -358,7 +359,7 @@ def descuento_de(premio: dict | None, lineas: list[dict], subtotal: float) -> fl
     if not premio:
         return 0.0
     if premio["tipo"] == "descuento_porcentaje":
-        return round(subtotal * premio["valor"] / 100, 2)
+        return r2(subtotal * premio["valor"] / 100)
     if premio["tipo"] == "descuento_monto":
         return min(premio["valor"], subtotal)
     if premio["tipo"] == "producto":
@@ -377,6 +378,7 @@ def cerrar_venta(db: dict, venta: dict, tarjeta: dict | None, premio: dict | Non
     venta["sellosGanados"], venta["premiosGanados"] = 0, []
     if tarjeta:
         cantidad = sellos_por_compra(db, tarjeta, venta["totalUsd"], venta["standId"])
+        venta["selloVuelta"] = tarjeta["tarjetasCompletadas"]  # para saber al anular si el sello sigue en este nivel
         if cantidad:
             ganados = aplicar_sellos(db, tarjeta, cantidad, "Compra", venta["id"], venta["standId"])
             venta["sellosGanados"] = cantidad
@@ -385,23 +387,44 @@ def cerrar_venta(db: dict, venta: dict, tarjeta: dict | None, premio: dict | Non
 
 def revertir_venta(db: dict, venta: dict) -> None:
     """
-    Al anular una venta: el premio canjeado vuelve a estar disponible y se quita
-    el sello que dio (si sigue en el nivel actual; los premios ya ganados se
-    respetan: el visitante pudo haberlos usado).
+    Al anular una venta:
+      · El premio que canjeó vuelve a estar disponible (salvo que otra venta sin
+        internet también lo haya usado: entonces el canje pasa a esa).
+      · Se quita el sello que dio, SOLO si sigue siendo el último de ese stand en
+        el nivel actual. Con él se van los premios que ganó y no se han usado
+        (si no, anular y volver a comprar repetiría el premio). Si ya usó alguno,
+        o el sello completó un nivel, se respeta: el visitante ya lo disfrutó.
     """
     codigo_premio = venta.get("recompensaCodigo")
     if codigo_premio and codigo_premio in db["premios"]:
         _, premio = _premio(db, codigo_premio)
         if premio["ventaId"] == venta["id"]:
-            premio.update({"canjeadoEn": None, "ventaId": None})
+            otra = next((v for v in db["ventas"].values() if v["id"] != venta["id"] and not v.get("anulada")
+                         and v.get("recompensaCodigo") == codigo_premio), None)
+            if otra:
+                premio.update({"canjeadoEn": otra["recibidaEn"], "ventaId": otra["id"]})
+            else:
+                premio.update({"canjeadoEn": None, "ventaId": None})
+
     tarjeta = db["tarjetas"].get(venta.get("tarjetaCodigo") or "")
-    # Un pasaporte ya terminado se queda como está: es el recuerdo de la feria.
-    if (tarjeta and not tarjeta["terminado"] and venta.get("sellosGanados")
-            and venta["standId"] in tarjeta["standsNivel"]):
-        tarjeta["standsNivel"].remove(venta["standId"])
-        tarjeta["sellos"] = max(0, tarjeta["sellos"] - 1)
-        tarjeta["historial"].append({"en": _ahora(), "sellos": -1, "motivo": "Venta anulada",
-                                     "ventaId": venta["id"], "standId": venta["standId"]})
+    if not tarjeta or tarjeta["terminado"] or not venta.get("sellosGanados"):
+        return
+    if venta.get("selloVuelta") != tarjeta["tarjetasCompletadas"] or venta["standId"] not in tarjeta["standsNivel"]:
+        return  # ese sello fue de un nivel que ya se completó
+    ultimo = next((h for h in reversed(tarjeta["historial"])
+                   if h.get("standId") == venta["standId"] and h["sellos"] > 0), None)
+    if not ultimo or ultimo["ventaId"] != venta["id"]:
+        return  # el sello que hay ahora de ese stand lo puso otra venta
+    ganados = [p for p in tarjeta["premios"] if p["codigo"] in venta.get("premiosGanados", [])]
+    if any(p["canjeadoEn"] for p in ganados):
+        return
+    for p in ganados:
+        tarjeta["premios"].remove(p)
+        db["premios"].pop(p["codigo"], None)
+    tarjeta["standsNivel"].remove(venta["standId"])
+    tarjeta["sellos"] = max(0, tarjeta["sellos"] - 1)
+    tarjeta["historial"].append({"en": _ahora(), "sellos": -1, "motivo": "Venta anulada",
+                                 "ventaId": venta["id"], "standId": venta["standId"]})
 
 
 # ── Panel: validar premios, entregarlos y sellar a mano ─────────────────────
@@ -425,6 +448,8 @@ def ver_premio(codigo: str) -> dict:
 def entregar_premio(codigo: str) -> dict:
     with almacen.transaccion() as db:
         duena, premio = _premio(db, codigo)
+        if premio["tipo"] != "personalizada":
+            raise ErrorDeNegocio("Este premio se canjea dentro de una venta, desde la caja.", "RECOMPENSA_NO_APLICA")
         if premio["canjeadoEn"]:
             raise ErrorDeNegocio("Ese premio ya se canjeó.", "RECOMPENSA_USADA", 409)
         premio["canjeadoEn"] = _ahora()
