@@ -25,6 +25,9 @@ from app.modules.stands.service import obtener as obtener_stand
 TEMA_POR_DEFECTO = "feria"
 
 
+#: Campos que se pueden borrar mandando null; en los demás, null se ignora.
+ACEPTAN_NULL = {"eslogan", "descripcion", "logo", "portada", "whatsapp"}
+
 def _por_defecto(stand: dict) -> dict:
     return {
         "publicado": True, "titulo": stand["nombre"], "eslogan": None, "descripcion": None,
@@ -77,6 +80,8 @@ def cambiar(usuario: Usuario, stand_id: str, cambios: dict) -> dict:
 
         guardada = db["catalogos_web"].setdefault(stand_id, {})
         for campo, valor in cambios.items():
+            if valor is None and campo not in ACEPTAN_NULL:
+                continue  # null en un campo obligatorio: se deja como estaba (si no, el catálogo del QR se rompe)
             if campo in ("diseno", "redes") and valor is not None:
                 # null en un campo = quitarlo (vuelve al valor del tema, o se borra la red social)
                 mezcla = {**guardada.get(campo, {}), **valor}
