@@ -31,7 +31,7 @@ from app.db.almacen import TABLAS, almacen
 VERSION = 1
 #: Configuración: manda el respaldo. Del servidor solo entra lo creado DESPUÉS del
 #: reinicio (lo que no es de la semilla); si no, volvería lo que el organizador borró.
-CONFIGURACION = ("usuarios", "stands", "listas", "productos", "catalogos_web", "programas", "monedas", "metodos")
+CONFIGURACION = ("usuarios", "stands", "listas", "productos", "catalogos_web", "programas", "monedas", "metodos", "cuentas")
 #: Movimientos: se suma todo lo que el servidor tiene y el respaldo no.
 MOVIMIENTOS = tuple(t for t in TABLAS if t not in CONFIGURACION and t != "contadores")
 
@@ -83,8 +83,11 @@ def restaurar(paquete: dict) -> dict:
                 raise ErrorDeNegocio(f"El respaldo está dañado ({tabla}).", "RESPALDO_INVALIDO")
         productos_del_respaldo = set(nuevo["productos"])
 
+        stands_con_cuentas = {c.get("standId") for c in nuevo["cuentas"].values()}
         for tabla in CONFIGURACION:
             for clave, valor in actual[tabla].items():
+                if tabla == "cuentas" and valor.get("standId") in stands_con_cuentas:
+                    continue  # las cuentas que nacieron solas tras el reinicio duplicarían las del respaldo
                 if clave not in nuevo[tabla] and clave not in semilla[tabla]:
                     nuevo[tabla][clave] = valor  # creado después del reinicio
 
