@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState, useCallback, type CSSProperties } from 'react'
 import { ApiError, getListas, getProductos, mensajeDeError } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { mensajeErrorVenta } from '../cobro'
@@ -15,7 +15,7 @@ import { PasaporteCaja, type TarjetaVenta } from './PasaporteCaja'
 import { PanelPedidos, usePedidos } from './Pedidos'
 import { Recibo } from './Recibo'
 import { Icono } from '../iconos'
-import { Monograma } from '../monograma'
+import { Monograma, tono } from '../monograma'
 import { tasasDeLaVenta } from '../monedas'
 import { Celebracion } from './Celebracion'
 
@@ -196,10 +196,11 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
               <button
                 key={p.id}
                 className={`producto-caja ${enCarrito ? 'producto-caja--elegido' : ''}`}
+                style={{ '--tile-fondo': tono(p.nombre)[0], '--tile-tinta': tono(p.nombre)[1] } as CSSProperties}
                 disabled={agotado}
                 onClick={() => cambiar(p, 1)}
               >
-                {enCarrito > 0 && <span className="producto-caja__cuenta">{enCarrito}</span>}
+                {enCarrito > 0 && <span key={enCarrito} className="producto-caja__cuenta">{enCarrito}</span>}
                 <Monograma nombre={p.nombre} className="producto-caja__emoji" />
                 <span className="producto-caja__nombre">{p.nombre}</span>
                 <span className="producto-caja__precio">{usd(precio)}</span>

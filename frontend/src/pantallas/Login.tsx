@@ -43,6 +43,34 @@ export function Login({ onEntrar }: { onEntrar: (s: Sesion) => void }) {
           </h1>
           <p>Cada stand cobra desde el navegador y el organizador ve toda la feria en vivo.</p>
         </div>
+        {/* Muestra animada de lo que hace la caja (decorativa) */}
+        <div className="login__muestra" aria-hidden="true">
+          <div className="muestra-venta">
+            <div className="muestra-venta__cabeza">
+              <span className="muestra-venta__logo">SB</span>
+              <div>
+                <strong>Sugar Bloom</strong>
+                <span>Venta #0142 · 10:24</span>
+              </div>
+              <span className="muestra-venta__sello">Cobrada</span>
+            </div>
+            <div className="muestra-venta__linea"><span>2 × Galletas decoradas (6)</span><span>$ 12,00</span></div>
+            <div className="muestra-venta__linea"><span>1 × Marquesa (porción)</span><span>$ 4,00</span></div>
+            <div className="muestra-venta__total"><span>Total</span><strong>$ 16,00</strong></div>
+            <div className="muestra-venta__pagos">
+              <span>$ 10 divisas</span>
+              <span>Bs 315 pago móvil</span>
+            </div>
+          </div>
+          <div className="muestra-chip muestra-chip--offline">
+            <span className="muestra-chip__punto" />
+            Sin internet · 3 ventas en cola
+          </div>
+          <div className="muestra-chip muestra-chip--ok">
+            <span className="muestra-chip__punto" />
+            Sincronizado sin duplicar
+          </div>
+        </div>
         <ul className="login__puntos">
           <li>Pago mixto y vuelto en $ y Bs con la tasa del día</li>
           <li>Sigue vendiendo sin conexión y sincroniza sin duplicar</li>

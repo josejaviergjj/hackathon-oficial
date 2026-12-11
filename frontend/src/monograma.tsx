@@ -18,7 +18,8 @@ export function iniciales(nombre: string) {
   return ((base[0]?.[0] ?? '') + (base[1]?.[0] ?? base[0]?.[1] ?? '')).toUpperCase()
 }
 
-function tono(nombre: string) {
+/** [fondo, tinta] fijos para un nombre: el mismo producto siempre del mismo color. */
+export function tono(nombre: string) {
   let h = 0
   for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) >>> 0
   return TONOS[h % TONOS.length]

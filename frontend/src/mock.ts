@@ -16,6 +16,7 @@ import type {
   Config,
   LineaVenta,
   ListaPrecios,
+  Pago,
   Pedido,
   MontoPorMetodo,
   Pasaporte,
@@ -610,7 +611,26 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
   if (es('POST', '/demo/cargar')) {
     soloOrganizador(u)
     Object.assign(db, semilla(), { creadosEn: new Date().toISOString(), origen: 'demo' })
-    return ok({ ok: true, ventas: 0, anuladas: 0, totalUsd: 0, pasaportes: db.pasaportes.length, premios: 2, sincronizacion: [],
+    // Una mañana de feria: ventas repartidas entre los stands (la "Última marquesa entera" queda sin vender).
+    const tasa = db.tasa.bsPorUsd
+    const pesos: Record<string, number> = { 'st-gurumis': 7, 'st-sugar-bloom': 11, 'st-amazonas': 5, 'st-pescalo': 3 }
+    let n = 0
+    for (const [k, [standId, cuantas]] of Object.entries(pesos).entries()) {
+      const prods = db.productos.filter((p) => p.standId === standId && p.stock > 1)
+      for (let i = 0; i < cuantas; i++, n++) {
+        const items = [{ productoId: prods[(i * 3 + k) % prods.length].id, cantidad: 1 + (i % 2) }]
+        if (i % 3 === 0) items.push({ productoId: prods[(i + 1) % prods.length].id, cantidad: 1 })
+        const totalUsd = items.reduce((s, it) => s + db.productos.find((p) => p.id === it.productoId)!.precioUsd * it.cantidad, 0)
+        const pagos: Pago[] =
+          n % 3 === 0 ? [{ metodo: 'divisas', moneda: 'USD', monto: totalUsd }]
+          : n % 3 === 1 ? [{ metodo: 'pago_movil', moneda: 'BS', monto: r2(totalUsd * tasa), referencia: String(40120000 + n * 37) }]
+          : [{ metodo: 'divisas', moneda: 'USD', monto: Math.floor(totalUsd / 2) }, { metodo: 'efectivo_bs', moneda: 'BS', monto: r2((totalUsd - Math.floor(totalUsd / 2)) * tasa) }]
+        const hora = new Date(Date.now() - 4 * 3600e3 - (cuantas - i) * 11 * 60e3 - n * 60e3).toISOString().replace('Z', '-04:00')
+        registrarVenta(db, u, { id: `demo-${n}`, standId, hechaEn: hora, tasa, items, pagos, vuelto: [], sinConexion: n % 5 === 0 }, true)
+      }
+    }
+    const totalDemo = r2(db.ventas.reduce((s, v) => s + v.totalUsd, 0))
+    return ok({ ok: true, ventas: db.ventas.length, anuladas: 0, totalUsd: totalDemo, pasaportes: db.pasaportes.length, premios: 2, sincronizacion: [],
       pasaporteDemo: { codigo: 'PF-DEMO', llave: 'demo', nombre: 'Ana Pérez' } })
   }
   // ---- Cuentas, monedas y métodos (versión simple para probar el front) ----
