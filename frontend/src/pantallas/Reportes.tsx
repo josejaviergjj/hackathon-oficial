@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getReporteGeneral, getReporteStand, mensajeDeError } from '../api'
 import { bs, diaVenezuela, usd } from '../formato'
 import { useRed } from '../red'
-import type { Alerta, Config, Moneda, MontoPorMetodo, PorMoneda, ReporteGeneral, ReporteStand } from '../tipos'
+import type { Alerta, Config, Moneda, MontoPorMetodo, PorMoneda, ReporteGeneral, ReporteStand, StockBajo } from '../tipos'
 
 const enMoneda = (n: number, m: Moneda) => (m === 'USD' ? usd(n) : bs(n))
 
@@ -87,6 +87,26 @@ function Alertas({ alertas }: { alertas: Alerta[] }) {
   )
 }
 
+function ListaStockBajo({ items, conStand }: { items?: StockBajo[]; conStand?: (standId: string) => string }) {
+  if (!items?.length) return null
+  return (
+    <section className="tarjeta stock-bajo">
+      <h3>📦 Stock bajo</h3>
+      <ul>
+        {items.map((p) => (
+          <li key={p.productoId}>
+            <span className={p.stock === 0 ? 'error' : 'aviso'}>{p.stock === 0 ? 'Agotado' : `Quedan ${p.stock}`}</span>{' '}
+            {p.nombre}
+            {conStand && <span className="muted pequeno"> · {conStand(p.standId)}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const anuladasTexto = (n?: number) => (n ? `${n} anulada${n === 1 ? '' : 's'}` : undefined)
+
 function SelectorFecha({ fecha, setFecha }: { fecha: string; setFecha: (f: string) => void }) {
   return (
     <label className="selector-fecha">
@@ -113,10 +133,15 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
       {r && (
         <>
           <div className="cifras">
-            <Cifra titulo="Ventas" valor={String(r.cantidadVentas)} detalle={r.ventasSinConexion ? `${r.ventasSinConexion} sin internet` : undefined} />
+            <Cifra
+              titulo="Ventas"
+              valor={String(r.cantidadVentas)}
+              detalle={[r.ventasSinConexion ? `${r.ventasSinConexion} sin internet` : '', anuladasTexto(r.ventasAnuladas) ?? ''].filter(Boolean).join(' · ') || undefined}
+            />
             <Cifra titulo="Total" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} />
           </div>
           <Alertas alertas={r.alertas} />
+          <ListaStockBajo items={r.stockBajo} />
           <div className="rejilla">
             <PorMetodo filas={r.porMetodo} config={config} />
             <Caja titulo="Efectivo en caja" montos={r.efectivoEnCaja} />
@@ -159,11 +184,12 @@ export function ReporteGeneralVista({ config, onVerStand }: { config: Config | n
       {r && (
         <>
           <div className="cifras">
-            <Cifra titulo="Ventas" valor={String(r.cantidadVentas)} />
+            <Cifra titulo="Ventas" valor={String(r.cantidadVentas)} detalle={anuladasTexto(r.ventasAnuladas)} />
             <Cifra titulo="Total" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} />
             <Cifra titulo="Tasa" valor={bs(r.tasa)} detalle="por 1 $" />
           </div>
           <Alertas alertas={r.alertas} />
+          <ListaStockBajo items={r.stockBajo} conStand={(id) => r.stands.find((s) => s.standId === id)?.nombre ?? id} />
           <section className="tarjeta">
             <h3>Por stand</h3>
             <table className="tabla">

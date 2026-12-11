@@ -24,6 +24,8 @@ export interface Producto {
   emoji: string
   /** {listaId: precio USD}. Si la lista no está, se usa precioUsd. */
   precios: Record<string, number>
+  /** Avisa de stock bajo si stock <= stockMinimo (por defecto 3). */
+  stockMinimo?: number
 }
 /** La lista base tiene id "base" ("Detal") y es el precioUsd del producto. */
 export interface ListaPrecios {
@@ -71,6 +73,7 @@ export interface VentaNueva {
   pagos: Pago[]
   vuelto: ParteVuelto[]
   sinConexion: boolean
+  pedidoId?: string
 }
 
 export interface Venta extends Omit<VentaNueva, 'items'> {
@@ -80,6 +83,35 @@ export interface Venta extends Omit<VentaNueva, 'items'> {
   vendedorId: string
   recibidaEn: string
   alertas: string[]
+  anulada?: { en: string; por: string; motivo: string } | null
+}
+
+export interface SesionCaja {
+  id: string
+  standId: string
+  abiertaEn: string
+  abiertaPor: string
+  /** Efectivo con el que se abrió (para dar vuelto). */
+  fondo: PorMoneda
+  /** fondo + efectivo cobrado − vuelto dado (al momento). */
+  esperado: PorMoneda
+  cantidadVentas: number
+  cerradaEn: string | null
+  contado: PorMoneda | null
+  /** contado − esperado (negativo = falta dinero). */
+  diferencia: PorMoneda | null
+  nota: string | null
+}
+export interface EstadoCaja {
+  abierta: SesionCaja | null
+  cerradas: SesionCaja[]
+}
+export interface StockBajo {
+  productoId: string
+  standId: string
+  nombre: string
+  stock: number
+  stockMinimo: number
 }
 
 export interface MetodoPago {
@@ -117,6 +149,7 @@ export interface MontoPorMetodo {
 }
 export interface Alerta {
   ventaId: string
+  standId?: string
   codigo: string
   detalle: string
 }
@@ -134,6 +167,9 @@ export interface ReporteStand {
   efectivoEnCaja: PorMoneda
   productos: { productoId: string; nombre: string; cantidad: number; totalUsd: number }[]
   ventasSinConexion: number
+  ventasAnuladas?: number
+  caja?: SesionCaja | null
+  stockBajo?: StockBajo[]
   alertas: Alerta[]
 }
 
@@ -146,5 +182,7 @@ export interface ReporteGeneral {
   porMetodo: MontoPorMetodo[]
   efectivoEnCaja: PorMoneda
   stands: { standId: string; nombre: string; cantidadVentas: number; totalUsd: number }[]
+  ventasAnuladas?: number
+  stockBajo?: StockBajo[]
   alertas: Alerta[]
 }

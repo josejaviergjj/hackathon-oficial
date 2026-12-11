@@ -7,6 +7,7 @@ export const CLAVES = {
   tasa: 'caja.tasa',
   productos: (standId: string) => `caja.productos.${standId}`,
   listas: (standId: string) => `caja.listas.${standId}`,
+  stand: (standId: string) => `caja.stand.${standId}`,
   cola: 'caja.cola',
   rechazadas: 'caja.rechazadas',
   simularSinInternet: 'caja.simularSinInternet',

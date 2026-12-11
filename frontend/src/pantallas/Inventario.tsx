@@ -12,7 +12,7 @@ import {
 } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { guardarCatalogo } from '../cola'
-import { aNumero, bs, r2, usd } from '../formato'
+import { aNumero, bs, r2, STOCK_MINIMO, stockBajo, usd } from '../formato'
 import { LISTA_BASE } from '../precios'
 import { useRed } from '../red'
 import type { ListaPrecios, Producto, Tasa } from '../tipos'
@@ -22,6 +22,7 @@ interface Borrador {
   emoji: string
   precioUsd: string
   stock: string
+  stockMinimo: string
   precios: Record<string, string>
 }
 
@@ -30,9 +31,11 @@ const aBorrador = (p: Producto): Borrador => ({
   emoji: p.emoji,
   precioUsd: String(p.precioUsd),
   stock: String(p.stock),
+  stockMinimo: String(p.stockMinimo ?? STOCK_MINIMO),
   precios: Object.fromEntries(Object.entries(p.precios ?? {}).map(([k, v]) => [k, String(v)])),
 })
-const VACIO: Borrador = { nombre: '', emoji: '🛍️', precioUsd: '', stock: '', precios: {} }
+const VACIO: Borrador = { nombre: '', emoji: '🛍️', precioUsd: '', stock: '', stockMinimo: String(STOCK_MINIMO), precios: {} }
+const entero = (texto: string, porDefecto = 0) => (texto.trim() ? Math.max(0, Math.floor(aNumero(texto))) : porDefecto)
 
 /** Inventario del stand: crear, editar precio/stock, borrar, y listas de precios. */
 export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | null }) {
@@ -95,7 +98,8 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
           nombre: nuevo.nombre.trim(),
           emoji: nuevo.emoji || '🛍️',
           precioUsd: r2(aNumero(nuevo.precioUsd)),
-          stock: Math.max(0, Math.floor(aNumero(nuevo.stock))),
+          stock: entero(nuevo.stock),
+          stockMinimo: entero(nuevo.stockMinimo, STOCK_MINIMO),
           precios,
         }).then(() => setNuevo(VACIO)),
       `Producto «${nuevo.nombre}» creado.`,
@@ -109,7 +113,8 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
       nombre: b.nombre.trim(),
       emoji: b.emoji,
       precioUsd: r2(aNumero(b.precioUsd)),
-      stock: Math.max(0, Math.floor(aNumero(b.stock))),
+      stock: entero(b.stock),
+      stockMinimo: entero(b.stockMinimo, STOCK_MINIMO),
       precios: preciosDe(b, p),
     }
     hacer(() => editarProducto(p.id, cambios), `«${b.nombre}» guardado.`)
@@ -166,6 +171,7 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
           <label>Nombre<input value={nuevo.nombre} onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} required /></label>
           <label>Precio $<input inputMode="decimal" value={nuevo.precioUsd} onChange={(e) => setNuevo({ ...nuevo, precioUsd: e.target.value })} required /></label>
           <label>Stock<input inputMode="numeric" value={nuevo.stock} onChange={(e) => setNuevo({ ...nuevo, stock: e.target.value })} required /></label>
+          <label title="Avisa en naranja cuando queden estas unidades o menos">Avisar si quedan ≤<input inputMode="numeric" value={nuevo.stockMinimo} onChange={(e) => setNuevo({ ...nuevo, stockMinimo: e.target.value })} /></label>
           {extras.map((l) => (
             <label key={l.id}>
               {l.nombre} $
@@ -190,6 +196,7 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
               <th>Detal $</th>
               {extras.map((l) => <th key={l.id}>{l.nombre} $</th>)}
               <th>Stock</th>
+              <th title="Avisa cuando queden estas unidades o menos">Aviso ≤</th>
               <th></th>
             </tr>
           </thead>
@@ -217,7 +224,15 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
                     </td>
                   ))}
                   <td>
-                    <input className={`corto ${p.stock <= 3 ? 'aviso' : ''}`} inputMode="numeric" value={b.stock} onChange={(e) => editar(p.id, { stock: e.target.value })} />
+                    <input className={`corto ${p.stock === 0 ? 'agotado' : stockBajo(p.stock, p.stockMinimo) ? 'aviso' : ''}`} inputMode="numeric" value={b.stock} onChange={(e) => editar(p.id, { stock: e.target.value })} />
+                    {p.stock === 0 ? (
+                      <div className="error pequeno">Agotado</div>
+                    ) : stockBajo(p.stock, p.stockMinimo) ? (
+                      <div className="aviso pequeno">Quedan {p.stock}</div>
+                    ) : null}
+                  </td>
+                  <td>
+                    <input className="corto" inputMode="numeric" value={b.stockMinimo} onChange={(e) => editar(p.id, { stockMinimo: e.target.value })} />
                   </td>
                   <td className="acciones">
                     <button className="primario" disabled={!sucio || !enLinea} onClick={() => guardarCambios(p)}>Guardar</button>

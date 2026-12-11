@@ -4,7 +4,7 @@
 // Guarda sus datos en localStorage (clave caja.mock.db).
 
 import { CLAVES, guardar, leer } from './almacenLocal'
-import { diaVenezuela, r2 } from './formato'
+import { ahoraVenezuela, diaVenezuela, r2, STOCK_MINIMO } from './formato'
 import { LISTA_BASE, precioDe } from './precios'
 import type {
   Alerta,
@@ -16,6 +16,7 @@ import type {
   ReporteGeneral,
   ReporteStand,
   ResultadoSync,
+  SesionCaja,
   Stand,
   Tasa,
   Usuario,
@@ -31,6 +32,7 @@ interface Db {
   listas: ListaPrecios[]
   productos: Producto[]
   ventas: Venta[]
+  cajas: Omit<SesionCaja, 'esperado' | 'cantidadVentas'>[]
 }
 
 const CONFIG: Config = {
@@ -44,7 +46,7 @@ const CONFIG: Config = {
 
 function semilla(): Db {
   const p = (id: string, standId: string, nombre: string, precioUsd: number, stock: number, emoji: string, precios: Record<string, number> = {}): Producto => ({
-    id, standId, nombre, precioUsd, stock, emoji, precios,
+    id, standId, nombre, precioUsd, stock, emoji, precios, stockMinimo: STOCK_MINIMO,
   })
   return {
     tasa: { bsPorUsd: 52.5, actualizadaEn: new Date().toISOString(), modo: 'automatica', fuente: 'BCV (falso)' },
@@ -69,6 +71,7 @@ function semilla(): Db {
       p('p-torta', 'st-cafe', 'Última torta de chocolate', 3.0, 1, '🍰'),
     ],
     ventas: [],
+    cajas: [],
   }
 }
 
@@ -161,15 +164,48 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
     totalUsd,
     totalBs: r2(totalUsd * v.tasa),
     vendedorId: u.id,
-    recibidaEn: new Date().toISOString(),
+    recibidaEn: ahoraVenezuela(),
     alertas,
+    anulada: null,
   }
   db.ventas.push(venta)
   return { venta, nueva: true }
 }
 
-function ventasDelDia(db: Db, fecha: string, standId?: string) {
-  return db.ventas.filter((v) => diaVenezuela(v.hechaEn) === fecha && (!standId || v.standId === standId))
+function ventasDelDia(db: Db, fecha: string, standId?: string, conAnuladas = false) {
+  return db.ventas.filter(
+    (v) => diaVenezuela(v.hechaEn) === fecha && (!standId || v.standId === standId) && (conAnuladas || !v.anulada),
+  )
+}
+
+const esEfectivo = (metodo: string) => !!CONFIG.metodosPago.find((m) => m.id === metodo)?.daVuelto
+
+/** Turno de caja con sus cuentas: esperado = fondo + efectivo cobrado − vuelto. */
+function conCuentas(db: Db, s: Db['cajas'][number]): SesionCaja {
+  const desde = new Date(s.abiertaEn).getTime()
+  const hasta = s.cerradaEn ? new Date(s.cerradaEn).getTime() : Infinity
+  const ventas = db.ventas.filter((v) => {
+    const t = new Date(v.hechaEn).getTime()
+    return v.standId === s.standId && !v.anulada && t >= desde && t < hasta
+  })
+  const esperado = { ...s.fondo }
+  for (const v of ventas) {
+    for (const p of v.pagos) if (esEfectivo(p.metodo)) esperado[p.moneda] += p.monto
+    for (const q of v.vuelto) esperado[q.moneda] -= q.monto
+  }
+  esperado.USD = r2(esperado.USD)
+  esperado.BS = r2(esperado.BS)
+  const diferencia = s.contado ? { USD: r2(s.contado.USD - esperado.USD), BS: r2(s.contado.BS - esperado.BS) } : null
+  return { ...s, esperado, cantidadVentas: ventas.length, diferencia }
+}
+
+const cajaAbierta = (db: Db, standId: string) => db.cajas.find((c) => c.standId === standId && !c.cerradaEn)
+
+function stockBajoDe(db: Db, standId?: string) {
+  return db.productos
+    .filter((p) => (!standId || p.standId === standId) && p.stock <= (p.stockMinimo ?? STOCK_MINIMO))
+    .sort((a, b) => a.stock - b.stock)
+    .map((p) => ({ productoId: p.id, standId: p.standId, nombre: p.nombre, stock: p.stock, stockMinimo: p.stockMinimo ?? STOCK_MINIMO }))
 }
 
 function resumir(ventas: Venta[]) {
@@ -309,6 +345,7 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
       stock: Math.max(0, Math.floor(Number(cuerpo?.stock) || 0)),
       emoji: cuerpo?.emoji || '🛍️',
       precios: { ...(cuerpo?.precios ?? {}) },
+      stockMinimo: cuerpo?.stockMinimo ?? STOCK_MINIMO,
     }
     db.productos.push(prod)
     return ok(prod, 201)
@@ -321,7 +358,7 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
       db.productos = db.productos.filter((p) => p.id !== prod.id)
       return ok(null, 204)
     }
-    for (const k of ['nombre', 'precioUsd', 'stock', 'emoji'] as const)
+    for (const k of ['nombre', 'precioUsd', 'stock', 'emoji', 'stockMinimo'] as const)
       if (cuerpo?.[k] !== undefined) (prod as any)[k] = cuerpo[k]
     for (const [lista, precio] of Object.entries(cuerpo?.precios ?? {})) {
       if (precio === null) delete prod.precios[lista]
@@ -346,6 +383,56 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     })
     const standId = u.standId ?? ventas[0]?.standId
     return ok({ resultados, productos: db.productos.filter((p) => p.standId === standId) })
+  }
+  if (es('POST', '/ventas/:id/anular')) {
+    const venta = db.ventas.find((v) => v.id === partes[1])
+    if (!venta) throw new Fallo(404, 'NO_ENCONTRADO', 'Venta no existe.')
+    puedeVerStand(u, venta.standId)
+    if (!venta.anulada) {
+      for (const l of venta.lineas) {
+        const prod = db.productos.find((p) => p.id === l.productoId)
+        if (prod) prod.stock += l.cantidad
+      }
+      venta.anulada = { en: ahoraVenezuela(), por: u.id, motivo: String(cuerpo?.motivo ?? '').trim() }
+    }
+    return ok(venta)
+  }
+  if (es('GET', '/stands/:id/caja')) {
+    puedeVerStand(u, partes[1])
+    const abierta = cajaAbierta(db, partes[1])
+    const hoy = diaVenezuela()
+    const cerradas = db.cajas
+      .filter((c) => c.standId === partes[1] && c.cerradaEn && diaVenezuela(c.cerradaEn) === hoy)
+      .sort((a, b) => b.cerradaEn!.localeCompare(a.cerradaEn!))
+    return ok({ abierta: abierta ? conCuentas(db, abierta) : null, cerradas: cerradas.map((c) => conCuentas(db, c)) })
+  }
+  if (es('POST', '/stands/:id/caja/abrir')) {
+    puedeVerStand(u, partes[1])
+    if (cajaAbierta(db, partes[1])) throw new Fallo(409, 'CAJA_YA_ABIERTA', 'La caja ya está abierta. Ciérrala antes de abrir otra.')
+    const s = {
+      id: `caja-${crypto.randomUUID().slice(0, 8)}`,
+      standId: partes[1],
+      abiertaEn: ahoraVenezuela(),
+      abiertaPor: u.id,
+      fondo: { USD: r2(Number(cuerpo?.fondo?.USD) || 0), BS: r2(Number(cuerpo?.fondo?.BS) || 0) },
+      cerradaEn: null,
+      contado: null,
+      diferencia: null,
+      nota: null,
+    }
+    db.cajas.push(s)
+    return ok(conCuentas(db, s), 201)
+  }
+  if (es('POST', '/stands/:id/caja/cerrar')) {
+    puedeVerStand(u, partes[1])
+    const s = cajaAbierta(db, partes[1])
+    if (!s) throw new Fallo(409, 'CAJA_CERRADA', 'No hay una caja abierta.')
+    s.cerradaEn = ahoraVenezuela()
+    s.contado = { USD: r2(Number(cuerpo?.contado?.USD) || 0), BS: r2(Number(cuerpo?.contado?.BS) || 0) }
+    s.nota = cuerpo?.nota ?? null
+    const r = conCuentas(db, s)
+    s.diferencia = r.diferencia
+    return ok(r)
   }
   if (es('GET', '/ventas')) {
     let ventas = db.ventas.filter((v) => u.rol === 'organizador' || v.standId === u.standId)
@@ -376,6 +463,14 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
       ...resumir(ventas),
       productos,
       ventasSinConexion: ventas.filter((v) => v.sinConexion).length,
+      ventasAnuladas: ventasDelDia(db, fecha, stand.id, true).filter((v) => v.anulada).length,
+      caja: (() => {
+        const abierta = cajaAbierta(db, stand.id)
+        if (abierta) return conCuentas(db, abierta)
+        const delDia = db.cajas.filter((c) => c.standId === stand.id && c.cerradaEn && diaVenezuela(c.cerradaEn) === fecha)
+        return delDia.length ? conCuentas(db, delDia.sort((a, b) => b.cerradaEn!.localeCompare(a.cerradaEn!))[0]) : null
+      })(),
+      stockBajo: stockBajoDe(db, stand.id),
     }
     return ok(reporte)
   }
@@ -392,6 +487,8 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
         const vs = ventas.filter((v) => v.standId === s.id)
         return { standId: s.id, nombre: s.nombre, cantidadVentas: vs.length, totalUsd: r2(vs.reduce((t, v) => t + v.totalUsd, 0)) }
       }),
+      ventasAnuladas: ventasDelDia(db, fecha, undefined, true).filter((v) => v.anulada).length,
+      stockBajo: stockBajoDe(db),
     }
     return ok(reporte)
   }
@@ -407,6 +504,7 @@ export async function responderFalso(
 ): Promise<Respuesta> {
   await new Promise((r) => setTimeout(r, 150)) // un poco de latencia, como en la vida real
   const db = leer<Db | null>(CLAVES.mock, null) ?? semilla()
+  db.cajas ??= [] // datos guardados antes de existir los turnos de caja
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
     guardar(CLAVES.mock, db)

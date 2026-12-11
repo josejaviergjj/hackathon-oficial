@@ -7,12 +7,15 @@ import { responderFalso } from './mock'
 import { marcarExito, marcarFallo, sePuedeIntentar } from './red'
 import type {
   Config,
+  EstadoCaja,
   ListaPrecios,
+  PorMoneda,
   Producto,
   ReporteGeneral,
   ReporteStand,
   RespuestaSync,
   Sesion,
+  SesionCaja,
   Stand,
   Tasa,
   Usuario,
@@ -149,6 +152,15 @@ export const borrarProducto = (id: string) => request<null>('DELETE', `/producto
 export const crearVenta = (venta: VentaNueva) => request<Venta>('POST', '/ventas', venta)
 export const sincronizarVentas = (ventas: VentaNueva[]) =>
   request<RespuestaSync>('POST', '/ventas/sincronizar', { ventas })
+export const anularVenta = (id: string, motivo: string) =>
+  request<Venta>('POST', `/ventas/${id}/anular`, { motivo })
+
+export const getCaja = (standId: string) => request<EstadoCaja>('GET', `/stands/${standId}/caja`)
+export const abrirCaja = (standId: string, fondo: PorMoneda) =>
+  request<SesionCaja>('POST', `/stands/${standId}/caja/abrir`, { fondo })
+export const cerrarCaja = (standId: string, contado: PorMoneda, nota: string | null) =>
+  request<SesionCaja>('POST', `/stands/${standId}/caja/cerrar`, { contado, nota })
+
 export const getVentas = (filtro: { standId?: string; fecha?: string } = {}) =>
   request<Venta[]>('GET', `/ventas?${new URLSearchParams(filtro)}`)
 

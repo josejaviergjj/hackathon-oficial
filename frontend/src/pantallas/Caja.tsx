@@ -4,7 +4,7 @@ import { CLAVES, guardar, leer } from '../almacenLocal'
 import { mensajeErrorVenta } from '../cobro'
 import { guardarCatalogo, useCola, vender } from '../cola'
 import { useRed } from '../red'
-import { bs, r2, usd } from '../formato'
+import { ahoraVenezuela, bs, r2, STOCK_MINIMO, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
 import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
 import { BotonVerQR } from '../catalogo'
@@ -71,7 +71,7 @@ export function Caja({ standId, tasa, config }: Props) {
       const r = await vender({
         id: ventaId,
         standId,
-        hechaEn: new Date().toISOString(),
+        hechaEn: ahoraVenezuela(),
         tasa: tasa.bsPorUsd, // la tasa guardada en el dispositivo
         listaId,
         items,
@@ -135,7 +135,7 @@ export function Caja({ standId, tasa, config }: Props) {
                 <span className="producto-caja__nombre">{p.nombre}</span>
                 <span className="producto-caja__precio">{usd(precio)}</span>
                 <span className="muted pequeno">{bs(r2(precio * bsPorUsd))}</span>
-                <span className={`pequeno ${p.stock <= 3 ? 'aviso' : 'muted'}`}>
+                <span className={`pequeno ${p.stock - enCarrito <= (p.stockMinimo ?? STOCK_MINIMO) ? 'aviso' : 'muted'}`}>
                   {p.stock === 0 ? 'Agotado' : `Quedan ${p.stock - enCarrito}`}
                 </span>
               </button>
