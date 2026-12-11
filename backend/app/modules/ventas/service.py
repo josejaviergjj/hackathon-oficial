@@ -174,6 +174,8 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
             "anulada": None, "pedidoId": datos.get("pedidoId"),
         }
         db["ventas"][venta["id"]] = venta
+        from app.modules.pedidos.service import marcar_cobrado  # aquí para no importar en círculo
+        marcar_cobrado(db, datos.get("pedidoId"), venta)
         return dict(venta), True
 
 
