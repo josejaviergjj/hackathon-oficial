@@ -60,6 +60,16 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar, pagoIni
   const vuelto = calcularVuelto(resumen.sobraUsd, escritas, monedaUltima, tasa)
   const problema = vuelto.error ?? validarCobro(pagos, vuelto.vuelto, totalUsd, tasa, metodos)
 
+  // Vuelto sugerido: los dólares enteros en $ y el resto en otra moneda (Bs si está), en un toque.
+  const otraMoneda = config.monedas.includes('BS') ? 'BS' : config.monedas.find((m) => m !== 'USD')
+  const enteros = Math.floor(resumen.sobraUsd + 1e-9)
+  const restoUsd = r2(resumen.sobraUsd - enteros)
+  const sugerido =
+    partes.length === 0 && otraMoneda && config.monedas.includes('USD') && enteros >= 1 && restoUsd >= 0.01
+      ? { usd: enteros, moneda: otraMoneda, monto: deUsd(resumen.sobraUsd - enteros, otraMoneda, tasa) }
+      : null
+  const equivalente = (monto: number, moneda: Moneda) => (moneda === 'USD' ? null : `≈ ${usd(r2(aUsd(monto, moneda, tasa)))}`)
+
   const cambiarLinea = (clave: number, cambios: Partial<LineaPago>) =>
     setLineas((ls) => ls.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)))
 
@@ -180,6 +190,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar, pagoIni
                   setPartes((ps) => ps.map((x) => (x.clave === p.clave ? { ...x, monto: e.target.value } : x)))
                 }
               />
+              {equivalente(aNumero(p.monto), p.moneda) && <span className="vuelto__equivale">{equivalente(aNumero(p.monto), p.moneda)}</span>}
               <button
                 type="button"
                 className="peligro"
@@ -197,7 +208,20 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar, pagoIni
             <output className="vuelto__auto" title="Se calcula solo">
               {enMoneda(vuelto.ultima, monedaUltima)}
             </output>
+            {equivalente(vuelto.ultima, monedaUltima) && <span className="vuelto__equivale">{equivalente(vuelto.ultima, monedaUltima)}</span>}
           </div>
+          {sugerido && (
+            <button
+              type="button"
+              className="vuelto__sugerido"
+              onClick={() => {
+                setPartes([{ clave: ++contador, moneda: 'USD', monto: String(sugerido.usd) }])
+                setMonedaUltima(sugerido.moneda)
+              }}
+            >
+              Vuelto sugerido: <strong>{enMoneda(sugerido.usd, 'USD')} + {enMoneda(sugerido.monto, sugerido.moneda)}</strong>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -206,7 +230,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar, pagoIni
               setMonedaUltima(config.monedas.find((m) => m !== monedaUltima) ?? monedaUltima)
             }}
           >
-            + Dividir vuelto (parte en $ y parte en Bs)
+            + Dar vuelto en otra moneda
           </button>
           {vuelto.vuelto.length > 0 && !vuelto.error && (
             <p className="muted pequeno">
