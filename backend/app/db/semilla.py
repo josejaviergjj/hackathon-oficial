@@ -17,42 +17,62 @@ def sembrar(almacen: Almacen) -> None:
         db["tasa"] = {"bsPorUsd": 939.3233, "actualizadaEn": datetime.now(ZONA).isoformat(),
                       "modo": "automatica", "fuente": "respaldo"}
 
-        for uid, nombre, usuario, rol, stand in [
-            ("u-admin", "Organización de la feria", "admin", "organizador", None),
-            ("u-arepas", "Carmen Rivas", "arepas", "emprendedor", "st-arepas"),
-            ("u-cafe", "Luis Méndez", "cafe", "emprendedor", "st-cafe"),
-        ]:
-            db["usuarios"][uid] = {
-                "id": uid, "nombre": nombre, "usuario": usuario, "rol": rol,
-                "standId": stand, "clave": cifrar_clave(CLAVE_DE_PRUEBA),
-            }
+        # Los cuatro stands de la feria. Usuario = el nombre corto del stand, clave 1234.
+        STANDS = [
+            ("st-gurumis", "Gurumis", "gurumis", "Muñecos y cosas tejidas a mano"),
+            ("st-sugar-bloom", "Sugar Bloom", "sugarbloom", "Galletas decoradas y marquesas"),
+            ("st-amazonas", "Amazonas Shop", "amazonas", "Collares y pulseras"),
+            ("st-pescalo", "Pescalo", "pescalo", "Muñecos tejidos del mar"),
+        ]
+        db["usuarios"]["u-admin"] = {"id": "u-admin", "nombre": "Organización de la feria", "usuario": "admin",
+                                     "rol": "organizador", "standId": None, "clave": cifrar_clave(CLAVE_DE_PRUEBA)}
+        for stand_id, nombre, usuario, _ in STANDS:
+            uid = "u-" + usuario
+            db["usuarios"][uid] = {"id": uid, "nombre": nombre, "usuario": usuario, "rol": "emprendedor",
+                                   "standId": stand_id, "clave": cifrar_clave(CLAVE_DE_PRUEBA)}
+            db["stands"][stand_id] = {"id": stand_id, "nombre": nombre, "emprendedor": nombre}
 
-        db["stands"]["st-arepas"] = {"id": "st-arepas", "nombre": "Arepas Doña Carmen", "emprendedor": "Carmen Rivas"}
-        db["stands"]["st-cafe"] = {"id": "st-cafe", "nombre": "Café de la Montaña", "emprendedor": "Luis Méndez"}
-
-        for pid, stand, nombre, precio, stock, emoji in [
-            ("p-reina", "st-arepas", "Arepa reina pepiada", 3.5, 20, "🫓"),
-            ("p-pabellon", "st-arepas", "Arepa pabellón", 4.0, 15, "🫓"),
-            ("p-tequenos", "st-arepas", "Tequeños (6)", 2.5, 30, "🧀"),
-            ("p-malta", "st-arepas", "Malta", 1.0, 24, "🥤"),
-            ("p-guayoyo", "st-cafe", "Guayoyo", 1.0, 50, "☕"),
-            ("p-marron", "st-cafe", "Marrón grande", 1.5, 40, "☕"),
-            ("p-golfeado", "st-cafe", "Golfeado", 2.0, 12, "🥐"),
-            ("p-torta", "st-cafe", "Última torta de chocolate", 3.0, 1, "🍰"),
+        for pid, stand, nombre, precio, stock in [
+            # Gurumis: amigurumis y tejidos
+            ("p-osito", "st-gurumis", "Osito amigurumi", 12.0, 8),
+            ("p-pulpo", "st-gurumis", "Pulpo reversible tejido", 8.0, 12),
+            ("p-conejita", "st-gurumis", "Conejita tejida con vestido", 15.0, 5),
+            ("p-llavero-tejido", "st-gurumis", "Llavero tejido", 3.0, 30),
+            ("p-monedero", "st-gurumis", "Monedero tejido", 5.0, 10),
+            # Sugar Bloom: galletas y marquesas
+            ("p-galletas-6", "st-sugar-bloom", "Galletas decoradas (6)", 6.0, 20),
+            ("p-galleta-gigante", "st-sugar-bloom", "Galleta gigante con chispas", 2.5, 25),
+            ("p-caja-surtida", "st-sugar-bloom", "Caja de galletas surtidas (12)", 10.0, 10),
+            ("p-marquesa-porcion", "st-sugar-bloom", "Marquesa de chocolate (porción)", 4.0, 16),
+            ("p-marquesa-entera", "st-sugar-bloom", "Última marquesa entera", 18.0, 1),
+            # Amazonas Shop: collares y pulseras
+            ("p-collar-semillas", "st-amazonas", "Collar de semillas", 7.0, 15),
+            ("p-collar-piedras", "st-amazonas", "Collar de piedras naturales", 12.0, 8),
+            ("p-pulsera-cuarzo", "st-amazonas", "Pulsera de cuarzo", 5.0, 20),
+            ("p-pulsera-hilo", "st-amazonas", "Pulsera tejida de hilo", 2.0, 40),
+            ("p-set-amazonas", "st-amazonas", "Set collar y pulsera", 15.0, 6),
+            # Pescalo: muñecos tejidos del mar
+            ("p-pez", "st-pescalo", "Pez payaso tejido", 6.0, 14),
+            ("p-ballena", "st-pescalo", "Ballena amigurumi", 14.0, 6),
+            ("p-tiburon", "st-pescalo", "Tiburón tejido", 12.0, 7),
+            ("p-estrella", "st-pescalo", "Estrella de mar tejida", 5.0, 18),
+            ("p-pulpito", "st-pescalo", "Pulpito mini", 4.0, 25),
         ]:
             db["productos"][pid] = {
                 "id": pid, "standId": stand, "nombre": nombre,
-                "precioUsd": precio, "stock": stock, "emoji": emoji, "precios": {}, "stockMinimo": 3,
+                "precioUsd": precio, "stock": stock, "emoji": "", "precios": {}, "stockMinimo": 3,
             }
 
-        # Cuentas con sus datos de cobro: el comprador del QR ve cómo pagar por pago móvil, Zelle o Binance.
+        # Cuentas con sus datos de cobro (de ejemplo): el comprador del QR ve cómo pagar.
         from app.modules.cuentas.service import asegurar_iniciales
         cobro = {
-            "st-arepas": {2: ("Banesco", {"banco": "Banesco (0134)", "telefono": "04141234567", "documento": "V-12345678", "titular": "Carmen Rivas"}),
-                          3: ("Zelle Carmen", {"correo": "carmen.rivas@ejemplo.com", "titular": "Carmen Rivas"}),
-                          4: ("Binance", {"correo": "arepasdonacarmen@ejemplo.com", "titular": "Pay ID 123456789"})},
-            "st-cafe": {2: ("Mercantil", {"banco": "Mercantil (0105)", "telefono": "04245550199", "documento": "V-9876543", "titular": "Luis Méndez"}),
-                        3: ("Zelle Luis", {"correo": "luis.mendez@ejemplo.com", "titular": "Luis Méndez"})},
+            "st-gurumis": {2: ("Banesco", {"banco": "Banesco (0134)", "telefono": "04140000001", "documento": "V-00000001", "titular": "Gurumis"}),
+                           3: ("Zelle Gurumis", {"correo": "gurumis@ejemplo.com", "titular": "Gurumis"})},
+            "st-sugar-bloom": {2: ("Mercantil", {"banco": "Mercantil (0105)", "telefono": "04140000002", "documento": "V-00000002", "titular": "Sugar Bloom"}),
+                               4: ("Binance", {"correo": "sugarbloom@ejemplo.com", "titular": "Pay ID 000000002"})},
+            "st-amazonas": {2: ("Banco de Venezuela", {"banco": "Venezuela (0102)", "telefono": "04140000003", "documento": "V-00000003", "titular": "Amazonas Shop"}),
+                            3: ("Zelle Amazonas", {"correo": "amazonasshop@ejemplo.com", "titular": "Amazonas Shop"})},
+            "st-pescalo": {2: ("Provincial", {"banco": "Provincial (0108)", "telefono": "04140000004", "documento": "V-00000004", "titular": "Pescalo"})},
         }
         for stand_id, cuentas in cobro.items():
             asegurar_iniciales(db, stand_id)
@@ -61,25 +81,29 @@ def sembrar(almacen: Almacen) -> None:
                 cuenta["nombre"] = nombre
                 cuenta["datosCobro"].update(datos)
 
-        # Una lista de precios de ejemplo: al mayor, más barato.
-        db["listas"]["l-mayor"] = {"id": "l-mayor", "standId": "st-arepas", "nombre": "Mayor", "base": False}
-        db["productos"]["p-tequenos"]["precios"]["l-mayor"] = 2.0
-        db["productos"]["p-malta"]["precios"]["l-mayor"] = 0.8
+        # Una lista de precios de ejemplo: galletas al mayor.
+        db["listas"]["l-mayor"] = {"id": "l-mayor", "standId": "st-sugar-bloom", "nombre": "Mayor", "base": False}
+        db["productos"]["p-galletas-6"]["precios"]["l-mayor"] = 5.0
+        db["productos"]["p-galleta-gigante"]["precios"]["l-mayor"] = 2.0
 
-        # Catálogos web personalizados de ejemplo (lo que se ve al escanear el QR).
-        db["catalogos_web"]["st-arepas"] = {
-            "eslogan": "Las arepas de la abuela, en plena feria",
-            "logo": "🫓", "whatsapp": "584141234567", "pedidosPorWhatsapp": True,
-            "redes": {"instagram": "arepasdonacarmen"},
-            "diseno": {"tema": "sabor"},
-            "destacados": ["p-reina"], "destacadosTitulo": "La favorita",
-            "descripciones": {"p-reina": "Pollo, aguacate y mayonesa casera."},
-        }
-        db["catalogos_web"]["st-cafe"] = {
-            "eslogan": "Café de altura, colado al momento",
-            "logo": "☕", "diseno": {"tema": "cafe", "color": "#7C2D12"},
-            "destacados": ["p-torta"], "destacadosTitulo": "Quedan pocas",
-        }
+        # Catálogos web (lo que se ve al escanear el QR).
+        for stand_id, _, _, eslogan in STANDS:
+            db["catalogos_web"][stand_id] = {"eslogan": eslogan}
+        db["catalogos_web"]["st-gurumis"].update({
+            "redes": {"instagram": "gurumis"}, "diseno": {"tema": "artesanal", "color": "#BE185D"},
+            "destacados": ["p-osito", "p-conejita"], "destacadosTitulo": "Los más queridos",
+            "descripciones": {"p-osito": "Tejido a mano en algodón, relleno hipoalergénico.",
+                              "p-pulpo": "Feliz de un lado, bravo del otro."}})
+        db["catalogos_web"]["st-sugar-bloom"].update({
+            "redes": {"instagram": "sugarbloom"}, "diseno": {"tema": "sabor", "color": "#DB2777"},
+            "destacados": ["p-marquesa-entera", "p-galletas-6"], "destacadosTitulo": "Quedan pocas",
+            "descripciones": {"p-marquesa-porcion": "Galleta María, crema de chocolate y mucho cariño."}})
+        db["catalogos_web"]["st-amazonas"].update({
+            "redes": {"instagram": "amazonasshop"}, "diseno": {"tema": "boutique", "color": "#047857"},
+            "destacados": ["p-set-amazonas"], "destacadosTitulo": "Para regalar"})
+        db["catalogos_web"]["st-pescalo"].update({
+            "redes": {"instagram": "pescalo"}, "diseno": {"tema": "feria", "color": "#0369A1"},
+            "destacados": ["p-ballena"], "destacadosTitulo": "Del fondo del mar"})
 
         # El pasaporte de la feria: un sello por cada stand distinto donde se compra.
         from app.modules.pasaporte.opciones import estilo
@@ -94,8 +118,8 @@ def sembrar(almacen: Almacen) -> None:
                  "recompensa": {"tipo": "descuento_porcentaje", "valor": 10, "productoId": None,
                                 "titulo": "10 % en tu próxima compra", "descripcion": "En cualquier stand de la feria."}},
                 {"id": "n-viajero", "nombre": "Viajero", "sellos": 2, "color": "#047857",
-                 "enElCamino": [{"sello": 1, "recompensa": {"tipo": "producto", "valor": 0, "productoId": "p-guayoyo",
-                                 "titulo": "Guayoyo de cortesía", "descripcion": "En Café de la Montaña."}}],
+                 "enElCamino": [{"sello": 1, "recompensa": {"tipo": "producto", "valor": 0, "productoId": "p-galleta-gigante",
+                                 "titulo": "Galleta gigante de cortesía", "descripcion": "En Sugar Bloom."}}],
                  "recompensa": {"tipo": "personalizada", "valor": 0, "productoId": None,
                                 "titulo": "Entrada al sorteo de la feria",
                                 "descripcion": "Participas en el sorteo de cierre. ¡Suerte!"}},
