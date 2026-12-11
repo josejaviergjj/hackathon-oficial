@@ -49,6 +49,8 @@ export default function FeriaPublica() {
   const [busqueda, setBusqueda] = useState('')
   const [abierto, setAbierto] = useState<string | null>(null)
   const [rubro, setRubro] = useState('todos')
+  const [verPedidos, setVerPedidos] = useState(false)
+  const [recienPedido, setRecienPedido] = useState(false)
   const [carrito, setCarrito] = useState<Record<string, number>>(() => leerLocal(CLAVE_CARRITO, {}))
   const [verCarrito, setVerCarrito] = useState(false)
   const [misPedidos, setMisPedidos] = useState<PedidoFeria[]>(() => leerLocal(CLAVE_PEDIDOS, []))
@@ -94,6 +96,7 @@ export default function FeriaPublica() {
       if (e.key !== 'Escape') return
       setAbierto(null)
       setVerCarrito(false)
+      setVerPedidos(false)
     }
     window.addEventListener('keydown', alTeclear)
     return () => window.removeEventListener('keydown', alTeclear)
@@ -192,6 +195,12 @@ export default function FeriaPublica() {
             <span className="fe-chip">1 $ = {bs(tasa)}</span>
             {feria.horario && <span className="fe-chip">{feria.horario}</span>}
           </div>
+          {misPedidos.length > 0 && (
+            <button className="fe-mis-pedidos" onClick={() => setVerPedidos(true)}>
+              Tus pedidos
+              <span>{misPedidos.filter((p) => p.estado !== 'cobrado' && p.estado !== 'cancelado').length || misPedidos.length}</span>
+            </button>
+          )}
           <label className="fe-buscar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input
@@ -204,59 +213,6 @@ export default function FeriaPublica() {
           </label>
         </div>
       </header>
-
-      {misPedidos.length > 0 && (
-        <section className="fe-seccion">
-          <div className="fe-titulo">
-            <h2>Tus pedidos</h2>
-            <button className="fe-enlace" onClick={() => setMisPedidos((ps) => ps.filter((p) => p.estado !== 'cobrado' && p.estado !== 'cancelado'))}>
-              Quitar los terminados
-            </button>
-          </div>
-          <div className="fe-pedidos">
-            {misPedidos.map((p) => (
-              <article key={p.id} className={`fe-pedido fe-pedido--${p.perdido ? 'perdido' : p.estado} ${pagando === p.id ? 'fe-pedido--pagando' : ''}`}>
-                <div className="fe-pedido__fila">
-                  <strong className="fe-pedido__numero">{p.numero}</strong>
-                  <div>
-                    <b>{p.stand}</b>
-                    <span className="fe-pedido__estado">{p.perdido ? 'No está en el sistema' : p.pagoReportado ? 'Pago reportado, lo están verificando' : ESTADO[p.estado]}</span>
-                  </div>
-                  <span className="fe-pedido__total">{usd(p.totalUsd)}</span>
-                </div>
-                {p.perdido ? (
-                  <PedidoPerdido
-                    enviando={reenviando === p.id}
-                    error={errorReenvio?.id === p.id ? errorReenvio.texto : null}
-                    onReenviar={() => reenviar(p)}
-                    onDescartar={() => setMisPedidos((ps) => ps.filter((x) => x.id !== p.id))}
-                  />
-                ) : (p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'listo' || p.pagoReportado) &&
-                  (pagando === p.id || p.pagoReportado ? (
-                    <ReportarPago
-                      key={p.id}
-                      pedido={p}
-                      standId={p.standId}
-                      onActualizado={(n) => setMisPedidos((ps) => ps.map((x) => (x.id === n.id ? { ...x, ...n } : x)))}
-                      borrador={borradores[p.id]}
-                      onBorrador={(b) =>
-                        setBorradores(({ [p.id]: _viejo, ...resto }) => (b.referencia.trim() ? { ...resto, [p.id]: b } : resto))
-                      }
-                      onPerdido={(b) => {
-                        setBorradores((bs) => ({ ...bs, [p.id]: b }))
-                        marcarPerdido(p.id)
-                      }}
-                    />
-                  ) : (
-                    <button className="fe-boton fe-pedido__pagar" onClick={() => setPagando(p.id)}>
-                      Pagar desde el teléfono
-                    </button>
-                  ))}
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
 
       {busqueda.trim() ? (
         <section className="fe-seccion">
@@ -406,16 +362,84 @@ export default function FeriaPublica() {
         </div>
       )}
 
+      {verPedidos && (
+        <div className="fe-velo" onClick={() => setVerPedidos(false)}>
+          <aside className="fe-panel fe-panel--pedidos" role="dialog" aria-modal="true" aria-label="Tus pedidos" onClick={(e) => e.stopPropagation()}>
+          <div className="fe-carrito__cabeza">
+            <h2>Tus pedidos</h2>
+            <button className="fe-cerrar" aria-label="Cerrar" onClick={() => setVerPedidos(false)}>
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          {misPedidos.length === 0 && <p className="fe-suave">Aún no has hecho pedidos.</p>}
+          <div className="fe-titulo">
+            <span className="fe-suave">Paga cada uno desde aquí o en su stand con el número.</span>
+            <button className="fe-enlace" onClick={() => setMisPedidos((ps) => ps.filter((p) => p.estado !== 'cobrado' && p.estado !== 'cancelado'))}>
+              Quitar los terminados
+            </button>
+          </div>
+          <div className="fe-pedidos">
+            {misPedidos.map((p) => (
+              <article key={p.id} className={`fe-pedido fe-pedido--${p.perdido ? 'perdido' : p.estado} ${pagando === p.id ? 'fe-pedido--pagando' : ''}`}>
+                <div className="fe-pedido__fila">
+                  <strong className="fe-pedido__numero">{p.numero}</strong>
+                  <div>
+                    <b>{p.stand}</b>
+                    <span className="fe-pedido__estado">{p.perdido ? 'No está en el sistema' : p.pagoReportado ? 'Pago reportado, lo están verificando' : ESTADO[p.estado]}</span>
+                  </div>
+                  <span className="fe-pedido__total">{usd(p.totalUsd)}</span>
+                </div>
+                {p.perdido ? (
+                  <PedidoPerdido
+                    enviando={reenviando === p.id}
+                    error={errorReenvio?.id === p.id ? errorReenvio.texto : null}
+                    onReenviar={() => reenviar(p)}
+                    onDescartar={() => setMisPedidos((ps) => ps.filter((x) => x.id !== p.id))}
+                  />
+                ) : (p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'listo' || p.pagoReportado) &&
+                  (pagando === p.id || p.pagoReportado ? (
+                    <ReportarPago
+                      key={p.id}
+                      pedido={p}
+                      standId={p.standId}
+                      onActualizado={(n) => setMisPedidos((ps) => ps.map((x) => (x.id === n.id ? { ...x, ...n } : x)))}
+                      borrador={borradores[p.id]}
+                      onBorrador={(b) =>
+                        setBorradores(({ [p.id]: _viejo, ...resto }) => (b.referencia.trim() ? { ...resto, [p.id]: b } : resto))
+                      }
+                      onPerdido={(b) => {
+                        setBorradores((bs) => ({ ...bs, [p.id]: b }))
+                        marcarPerdido(p.id)
+                      }}
+                    />
+                  ) : (
+                    <button className="fe-boton fe-pedido__pagar" onClick={() => setPagando(p.id)}>
+                      Pagar desde el teléfono
+                    </button>
+                  ))}
+              </article>
+            ))}
+          </div>
+          </aside>
+        </div>
+      )}
+
+
       {verCarrito && (
         <CarritoFeria
           lineas={lineas}
           tasa={tasa}
           onPoner={poner}
-          onCerrar={() => setVerCarrito(false)}
+          onCerrar={() => {
+            setVerCarrito(false)
+            if (recienPedido) setVerPedidos(true) // al cerrar, sus pedidos y el pago a la derecha
+            setRecienPedido(false)
+          }}
           onPedido={(ps) => {
+            setRecienPedido(true)
             setMisPedidos((viejos) => [...ps, ...viejos])
             setCarrito({})
-            window.scrollTo({ top: 0, behavior: 'smooth' })
+            setPagando(ps[0]?.id ?? null)
           }}
         />
       )}
@@ -543,7 +567,7 @@ function CarritoFeria({
                 <span>{usd(p.totalUsd)}</span>
               </div>
             ))}
-            <button className="fe-principal" onClick={onCerrar}>Listo</button>
+            <button className="fe-principal" onClick={onCerrar}>Ver mis pedidos y pagar</button>
           </div>
         ) : lineas.length === 0 ? (
           <p className="fe-suave">Tu carrito está vacío.</p>
