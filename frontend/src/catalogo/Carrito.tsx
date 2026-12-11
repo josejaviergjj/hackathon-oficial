@@ -8,7 +8,7 @@ import { bs, usd } from './formato'
 export type Cantidades = Record<string, number>
 
 const TEXTO_ESTADO: Record<EstadoPedido, string> = {
-  pendiente: 'Recibido. Esperando que el stand lo acepte…',
+  pendiente: 'Recibido. Acércate al stand con tu número: te lo cobran y te lo entregan.',
   aceptado: 'Aceptado: lo están preparando.',
   listo: '¡Listo! Acércate al stand a pagarlo y retirarlo.',
   cobrado: 'Pagado. ¡Buen provecho!',
