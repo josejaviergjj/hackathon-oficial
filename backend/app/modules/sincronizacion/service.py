@@ -30,7 +30,7 @@ from app.db.almacen import almacen
 from app.modules.ventas import service as ventas
 
 
-def sincronizar(usuario: Usuario, lote: list[dict]) -> dict:
+def sincronizar(usuario: Usuario, lote: list[dict], dispositivo_id: str | None = None) -> dict:
     resultados = []
     stands = set()
     for datos in sorted(lote, key=lambda v: v.get("hechaEn") or ""):
@@ -42,6 +42,9 @@ def sincronizar(usuario: Usuario, lote: list[dict]) -> dict:
         except ErrorDeNegocio as error:
             resultados.append({"id": datos["id"], "estado": "rechazada", "codigo": error.codigo, "error": error.mensaje})
             _anotar_rechazada(usuario, datos, error)
+
+    if lote:
+        _anotar_sincronizacion(usuario, dispositivo_id, lote, resultados)
 
     with almacen.leer() as db:
         if usuario["rol"] != "organizador":
@@ -60,3 +63,36 @@ def _anotar_rechazada(usuario: Usuario, datos: dict, error: ErrorDeNegocio) -> N
             "recibidaEn": datetime.now(ZONA).isoformat(),
             "codigo": error.codigo, "error": error.mensaje, "venta": datos,
         })
+
+
+MAX_SINCRONIZACIONES = 100  # el panel solo muestra las últimas
+
+
+def _anotar_sincronizacion(usuario: Usuario, dispositivo_id: str | None, lote: list[dict], resultados: list[dict]) -> None:
+    """
+    Deja constancia de cada subida para el panel del organizador: qué caja
+    volvió, cuántas ventas traía y qué pasó con ellas. También pone esa caja al
+    día (0 pendientes) sin esperar a su próximo latido.
+    """
+    ahora = datetime.now(ZONA).isoformat()
+    cuenta = {"creadas": 0, "yaExistian": 0, "rechazadas": 0}
+    clave = {"creada": "creadas", "ya_existia": "yaExistian", "rechazada": "rechazadas"}
+    for r in resultados:
+        cuenta[clave[r["estado"]]] += 1
+    with almacen.transaccion() as db:
+        dispositivo = db["dispositivos"].get(dispositivo_id or "")
+        if dispositivo:
+            dispositivo.update({"pendientes": 0, "ultimaSincronizacion": ahora, "ultimoLatido": ahora})
+        fechas = sorted(v.get("hechaEn") or ahora for v in lote)
+        db["sincronizaciones"][f"{ahora}-{dispositivo_id or usuario['id']}"] = {
+            "en": ahora, "dispositivoId": dispositivo_id,
+            "dispositivo": dispositivo["nombre"] if dispositivo else None,
+            "usuario": usuario["nombre"], "standId": lote[0]["standId"],
+            "ventas": len(lote), **cuenta,
+            "rechazos": [{"id": r["id"], "codigo": r["codigo"], "error": r["error"]}
+                         for r in resultados if r["estado"] == "rechazada"],
+            "vendidasDesde": fechas[0], "vendidasHasta": fechas[-1],
+        }
+        if len(db["sincronizaciones"]) > MAX_SINCRONIZACIONES:
+            for vieja in sorted(db["sincronizaciones"])[:-MAX_SINCRONIZACIONES]:
+                del db["sincronizaciones"][vieja]

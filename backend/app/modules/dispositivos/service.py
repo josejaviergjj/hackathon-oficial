@@ -92,4 +92,11 @@ def estado(usuario: Usuario) -> dict:
             "pendientes": sum(r["pendientes"] for r in resultado),
             "rechazadasHoy": sum(r["rechazadasHoy"] for r in resultado),
         }
-    return {"generadoEn": ahora.isoformat(), "sinConexionTras": SIN_CONEXION_TRAS, "total": total, "stands": resultado}
+        visibles = {r["standId"] for r in resultado}
+        nombres = {s["id"]: s["nombre"] for s in stands}
+        recientes = sorted((dict(x) for x in db["sincronizaciones"].values() if x["standId"] in visibles),
+                           key=lambda x: x["en"], reverse=True)[:20]
+        for x in recientes:
+            x["stand"] = nombres.get(x["standId"], "Stand")
+    return {"generadoEn": ahora.isoformat(), "sinConexionTras": SIN_CONEXION_TRAS, "total": total,
+            "stands": resultado, "sincronizaciones": recientes}
