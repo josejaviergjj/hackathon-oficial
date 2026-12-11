@@ -125,7 +125,7 @@ def reporte_stand(usuario: Usuario, stand_id: str, fecha: str | None) -> dict:
         caja = sesion_del_dia(db, stand_id, fecha)
         bajos = stock_bajo([p for p in db["productos"].values() if p["standId"] == stand_id])
     return {"standId": stand_id, "nombre": stand["nombre"], "fecha": fecha,
-            **_resumen(*_del_dia(fecha, stand_id)), "caja": caja, "stockBajo": bajos}
+            **_con_intentos(_resumen(*_del_dia(fecha, stand_id)), fecha, stand_id), "caja": caja, "stockBajo": bajos}
 
 
 def reporte_general(fecha: str | None) -> dict:
@@ -142,4 +142,20 @@ def reporte_general(fecha: str | None) -> dict:
                           "totalUsd": r2(sum(v["totalUsd"] for v in propias)),
                           "totalBs": r2(sum(v["totalBs"] for v in propias))})
     por_stand.sort(key=lambda s: -s["totalUsd"])
-    return {"fecha": fecha, "tasa": tasa, **_resumen(ventas, rechazadas, anuladas), "stands": por_stand, "stockBajo": bajos}
+    return {"fecha": fecha, "tasa": tasa, **_con_intentos(_resumen(ventas, rechazadas, anuladas), fecha),
+            "stands": por_stand, "stockBajo": bajos}
+
+
+def _con_intentos(resumen: dict, fecha: str, stand_id: str | None = None) -> dict:
+    """Suma a las alertas los pagos móviles reportados desde el QR con una referencia ya usada."""
+    with almacen.leer() as db:
+        pedidos = [p for p in db["pedidos"].values() if stand_id in (None, p["standId"])]
+    for pedido in pedidos:
+        for intento in pedido.get("intentosRepetidos", []):
+            if intento["en"][:10] == fecha:
+                resumen["alertas"].append({
+                    "ventaId": None, "pedidoId": pedido["id"], "standId": pedido["standId"],
+                    "codigo": "PAGO_REPORTADO_REPETIDO",
+                    "detalle": f"Pedido {pedido['numero']}: el comprador reportó la referencia "
+                               f"{intento['referencia']}, que ya estaba usada"})
+    return resumen
