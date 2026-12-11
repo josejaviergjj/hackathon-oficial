@@ -129,7 +129,6 @@ export function Inventario({ standId, tasa }: { standId: string; tasa: Tasa | nu
 
   return (
     <div className="pantalla">
-      <h2>Inventario</h2>
       {!enLinea && <p className="aviso">Sin conexión: el inventario se edita cuando vuelva el internet. La caja sigue vendiendo.</p>}
       {mensaje && <p className={mensaje.tipo}>{mensaje.texto}</p>}
 

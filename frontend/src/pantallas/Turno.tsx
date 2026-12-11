@@ -103,7 +103,6 @@ export function Turno({ standId }: { standId: string }) {
 
   return (
     <div className="pantalla angosta">
-      <h2>Abrir y cerrar caja</h2>
       {!enLinea && <p className="aviso">Necesita internet. Mientras tanto puedes seguir vendiendo: vender no exige caja abierta.</p>}
       {error && <p className="error">{error}</p>}
 

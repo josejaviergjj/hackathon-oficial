@@ -61,7 +61,6 @@ export function Ventas({ standId, standNombre, config }: { standId: string; stan
   return (
     <div className="pantalla">
       <div className="encabezado">
-        <h2>Ventas de hoy</h2>
         <span className="muted">
           {validas.length} {validas.length === 1 ? 'venta' : 'ventas'} · {usd(validas.reduce((s, v) => s + v.totalUsd, 0))}
         </span>

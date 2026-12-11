@@ -1,32 +1,62 @@
+/* Identidad de "Caja de feria": papel cálido, tinta oscura y naranja de feria. */
 :root {
-  --bg: #ffffff;
-  --surface: #f4f4f5;
-  --text: #18181b;
-  --muted: #71717a;
-  --border: #d4d4d8;
+  --bg: #f4f2ee;
+  --surface: #ffffff;
+  --surface-2: #f8f7f4;
+  --text: #1d1b22;
+  --muted: #6b6773;
+  --border: #e4e0d8;
   --ok: #15803d;
-  --bad: #b91c1c;
+  --ok-soft: #e7f6ec;
+  --bad: #c0262d;
+  --bad-soft: #fdecec;
   --warn: #b45309;
-  --accent: #0f766e;
+  --warn-soft: #fdf3e2;
+  --accent: #c2410c;
+  --accent-hover: #a8360a;
+  --accent-soft: #fff0e6;
   --on-accent: #ffffff;
 
+  --lateral: #17151f;
+  --lateral-2: #221f2d;
+  --lateral-texto: #d8d5e2;
+  --lateral-muted: #8e899d;
+
+  --radio: 14px;
+  --radio-sm: 10px;
+  --sombra: 0 1px 2px rgb(23 21 31 / 6%), 0 6px 20px rgb(23 21 31 / 5%);
+  --sombra-alta: 0 10px 40px rgb(23 21 31 / 18%);
+
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  font-size: 15px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #18181b;
-    --surface: #27272a;
-    --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --border: #3f3f46;
+    --bg: #111016;
+    --surface: #1a1920;
+    --surface-2: #222129;
+    --text: #f2f0f5;
+    --muted: #a29eae;
+    --border: #2f2d38;
     --ok: #4ade80;
+    --ok-soft: #12291b;
     --bad: #f87171;
+    --bad-soft: #2d1416;
     --warn: #fbbf24;
-    --accent: #2dd4bf;
-    --on-accent: #042f2e;
+    --warn-soft: #2b2110;
+    --accent: #fb8a4c;
+    --accent-hover: #fda374;
+    --accent-soft: #2f1d14;
+    --on-accent: #1c0d04;
+
+    --lateral: #0c0b10;
+    --lateral-2: #1a1822;
+    --sombra: 0 1px 2px rgb(0 0 0 / 30%);
+    --sombra-alta: 0 10px 40px rgb(0 0 0 / 55%);
   }
 }
 

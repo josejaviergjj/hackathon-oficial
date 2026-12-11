@@ -74,7 +74,6 @@ export function PanelSincronizacion() {
   return (
     <div className="sync">
       <div className="sync__cabecera">
-        <h2>📡 Sincronización en vivo</h2>
         <span className="muted pequeno">
           {datos ? `Actualizado ${hora(datos.generadoEn)} · cada 5 s` : 'Cargando…'}
         </span>

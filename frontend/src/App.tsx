@@ -3,6 +3,7 @@ import { ApiError, getConfig, getStand, getTasa, getYo, setToken } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
 import { MiCatalogo } from './catalogo'
+import { Icono, type NombreIcono } from './iconos'
 import { useLatido } from './latido'
 import { PanelPasaporte } from './pasaporteFeria'
 import { PanelSincronizacion } from './pantallas/Sincronizacion'
@@ -22,23 +23,58 @@ import './App.css'
 
 type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general'
 
-const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
+interface ItemMenu {
+  id: Vista
+  texto: string
+  icono: NombreIcono
+  /** Lo que se ve bajo el título de la pantalla. */
+  ayuda: string
+}
+
+const MENU: Record<Rol, { grupo: string; items: ItemMenu[] }[]> = {
   emprendedor: [
-    { id: 'caja', texto: '🧾 Caja' },
-    { id: 'ventas', texto: '📋 Ventas de hoy' },
-    { id: 'turno', texto: '💵 Abrir/cerrar caja' },
-    { id: 'inventario', texto: '📦 Inventario' },
-    { id: 'catalogo', texto: '🎨 Mi catálogo' },
-    { id: 'reporte', texto: '📊 Reporte del día' },
+    {
+      grupo: 'Vender',
+      items: [
+        { id: 'caja', texto: 'Caja', icono: 'caja', ayuda: 'Cobra en $ y Bs, con o sin internet.' },
+        { id: 'ventas', texto: 'Ventas de hoy', icono: 'ventas', ayuda: 'Recibos del día y anulaciones.' },
+        { id: 'turno', texto: 'Abrir / cerrar caja', icono: 'turno', ayuda: 'Fondo inicial, esperado y cuadre al cerrar.' },
+      ],
+    },
+    {
+      grupo: 'Mi stand',
+      items: [
+        { id: 'inventario', texto: 'Inventario', icono: 'inventario', ayuda: 'Productos, stock y listas de precios.' },
+        { id: 'catalogo', texto: 'Mi catálogo', icono: 'catalogo', ayuda: 'Cómo ven tu stand los compradores por QR.' },
+        { id: 'reporte', texto: 'Reporte del día', icono: 'reporte', ayuda: 'Lo vendido hoy, por método y moneda.' },
+      ],
+    },
   ],
   organizador: [
-    { id: 'tasa', texto: '💱 Tasa' },
-    { id: 'sync', texto: '📡 Sincronización' },
-    { id: 'pasaporte', texto: '🎟️ Pasaporte' },
-    { id: 'stands', texto: '🏪 Stands' },
-    { id: 'general', texto: '📊 Reporte general' },
+    {
+      grupo: 'La feria',
+      items: [
+        { id: 'general', texto: 'Reporte general', icono: 'general', ayuda: 'Ventas de todos los stands, en vivo.' },
+        { id: 'sync', texto: 'Sincronización', icono: 'sync', ayuda: 'Qué caja está sin internet y cuánto le falta subir.' },
+        { id: 'stands', texto: 'Stands', icono: 'stands', ayuda: 'Emprendedores de la feria y sus reportes.' },
+      ],
+    },
+    {
+      grupo: 'Configuración',
+      items: [
+        { id: 'pasaporte', texto: 'Pasaporte', icono: 'pasaporte', ayuda: 'Sellos, niveles y premios para los visitantes.' },
+        { id: 'tasa', texto: 'Tasa del día', icono: 'tasa', ayuda: 'Bolívares por dólar: automática (BCV) o manual.' },
+      ],
+    },
   ],
 }
+
+const iniciales = (nombre: string) =>
+  nombre
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('')
 
 function App() {
   const [sesion, setSesion] = useState<Sesion | null>(() => leer(CLAVES.sesion, null))
@@ -51,6 +87,8 @@ function App() {
   })
   /** Organizador: stand cuyo reporte está mirando. */
   const [standVisto, setStandVisto] = useState<string | null>(null)
+  /** Móvil: la barra lateral se abre como cajón. */
+  const [menuAbierto, setMenuAbierto] = useState(false)
   const { enLinea } = useRed()
   const { cola } = useCola()
 
@@ -103,45 +141,78 @@ function App() {
   if (!sesion) return <Login onEntrar={entrar} />
 
   const { usuario } = sesion
-  const menu = MENU[usuario.rol]
-  const actual = vista ?? menu[0].id
+  const grupos = MENU[usuario.rol]
+  const items = grupos.flatMap((g) => g.items)
+  const actual = vista ?? items[0].id
+  const item = items.find((m) => m.id === actual) ?? items[0]
+  const pedirSalida = () => {
+    if (cola.length === 0 || confirm(`Hay ${cola.length} ventas sin subir. Se subirán cuando vuelvas a entrar. ¿Salir igual?`)) salir()
+  }
 
   return (
     <div className="app">
-      <header className="barra">
-        <div className="barra__quien">
-          <strong>{usuario.nombre}</strong>
-          <span className="muted pequeno">
-            {usuario.rol === 'organizador' ? 'Organizador' : standNombre}
-          </span>
+      <aside className={`lateral ${menuAbierto ? 'lateral--abierta' : ''}`} aria-label="Menú">
+        <div className="marca">
+          <img src="/icono.svg" alt="" />
+          <div>
+            <strong>Caja de feria</strong>
+            <span>{usuario.rol === 'organizador' ? 'Panel del organizador' : standNombre}</span>
+          </div>
         </div>
-        <div className="barra__tasa" title="Tasa del día">
-          {tasa ? <>1 $ = {bs(tasa.bsPorUsd)}</> : 'Sin tasa'}
-        </div>
-        <IndicadorConexion />
-        <button
-          onClick={() => {
-            if (cola.length === 0 || confirm(`Hay ${cola.length} ventas sin subir. Se subirán cuando vuelvas a entrar. ¿Salir igual?`)) salir()
-          }}
-        >
-          Salir
-        </button>
-      </header>
 
-      <nav className="menu">
-        {menu.map((m) => (
-          <button
-            key={m.id}
-            className={m.id === actual && !standVisto ? 'activo' : ''}
-            onClick={() => {
-              setVista(m.id)
-              setStandVisto(null)
-            }}
-          >
-            {m.texto}
+        <nav className="lateral__nav">
+          {grupos.map((g) => (
+            <div key={g.grupo} className="lateral__grupo">
+              <div className="lateral__titulo">{g.grupo}</div>
+              {g.items.map((m) => (
+                <button
+                  key={m.id}
+                  className={`lateral__item ${m.id === actual && !standVisto ? 'lateral__item--activo' : ''}`}
+                  aria-current={m.id === actual && !standVisto ? 'page' : undefined}
+                  onClick={() => {
+                    setVista(m.id)
+                    setStandVisto(null)
+                    setMenuAbierto(false)
+                  }}
+                >
+                  <Icono nombre={m.icono} />
+                  {m.texto}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="lateral__pie">
+          <div className="tasa-mini" title="Tasa del día">
+            <span>Tasa del día</span>
+            <strong>{tasa ? <>1 $ = {bs(tasa.bsPorUsd)}</> : 'Sin tasa'}</strong>
+          </div>
+          <div className="usuario-mini">
+            <span className="avatar" aria-hidden="true">{iniciales(usuario.nombre)}</span>
+            <div className="usuario-mini__datos">
+              <strong>{usuario.nombre}</strong>
+              <span>{usuario.rol === 'organizador' ? 'Organizador' : 'Emprendedor'}</span>
+            </div>
+            <button onClick={pedirSalida} title="Salir" aria-label="Salir">
+              <Icono nombre="salir" />
+            </button>
+          </div>
+        </div>
+      </aside>
+      {menuAbierto && <div className="velo" onClick={() => setMenuAbierto(false)} />}
+
+      <div className="principal">
+        <header className="cabecera">
+          <button className="cabecera__menu" aria-label="Abrir menú" onClick={() => setMenuAbierto(true)}>
+            <Icono nombre="menu" />
           </button>
-        ))}
-      </nav>
+          <div className="cabecera__titulo">
+            <h1>{standVisto ? 'Reporte del stand' : item.texto}</h1>
+            <p>{standVisto ? 'Vista del organizador' : item.ayuda}</p>
+          </div>
+          <IndicadorConexion />
+        </header>
 
       <main className="contenido">
         {usuario.standId && <AvisoRechazadas standId={usuario.standId} />}
@@ -175,6 +246,7 @@ function App() {
           </>
         )}
       </main>
+      </div>
     </div>
   )
 }

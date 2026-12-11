@@ -34,7 +34,6 @@ export function TasaVista({ tasa, onCambio }: { tasa: Tasa | null; onCambio: (t:
 
   return (
     <div className="pantalla angosta">
-      <h2>Tasa del día</h2>
       <div className="tarjeta tasa">
         <div className="tasa__valor">{tasa ? bs(tasa.bsPorUsd) : '—'}</div>
         <div className="muted">por 1 $</div>

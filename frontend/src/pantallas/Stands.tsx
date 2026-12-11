@@ -36,7 +36,6 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
 
   return (
     <div className="pantalla">
-      <h2>Stands</h2>
       {!enLinea && <p className="aviso">Sin conexión.</p>}
 
       <form className="tarjeta" onSubmit={crear}>

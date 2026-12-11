@@ -200,7 +200,6 @@ export function ReporteGeneralVista({ config, onVerStand }: { config: Config | n
   return (
     <div className="pantalla">
       <div className="encabezado">
-        <h2>Reporte general</h2>
         <SelectorFecha fecha={fecha} setFecha={setFecha} />
       </div>
       {!enLinea && <p className="aviso">Sin conexión: se actualiza al volver el internet.</p>}
