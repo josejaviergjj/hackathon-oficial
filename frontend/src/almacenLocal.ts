@@ -14,7 +14,7 @@ export const CLAVES = {
   rechazadas: 'caja.rechazadas',
   simularSinInternet: 'caja.simularSinInternet',
   datosFalsos: 'caja.datosFalsos',
-  mock: 'caja.mock.db.v2',
+  mock: 'caja.mock.db.v3', // v3: stands de la feria (Gurumis, Sugar Bloom, Amazonas Shop y Pescalo)
   dispositivo: 'caja.dispositivo',
   menuPlegado: 'caja.menuPlegado',
   respaldo: 'caja.respaldo',

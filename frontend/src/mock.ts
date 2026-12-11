@@ -1,7 +1,7 @@
 // Backend FALSO que corre en el navegador y responde igual que CONTRATO.md.
 // Sirve para avanzar mientras el backend real no tiene los endpoints.
 // Se activa con VITE_DATOS_FALSOS=1 o con el interruptor "Datos falsos" del login.
-// Guarda sus datos en localStorage (clave caja.mock.db).
+// Guarda sus datos en localStorage (clave caja.mock.db.v3).
 
 import { CLAVES, guardar, leer } from './almacenLocal'
 import { ahoraVenezuela, diaVenezuela, r2, STOCK_MINIMO } from './formato'
@@ -74,25 +74,41 @@ function semilla(): Db {
   })
   return {
     tasa: { bsPorUsd: 52.5, actualizadaEn: new Date().toISOString(), modo: 'automatica', fuente: 'BCV (falso)' },
-    listas: [{ id: 'l-mayor', nombre: 'Mayor', base: false, standId: 'st-arepas' }],
+    listas: [{ id: 'l-mayor', nombre: 'Mayor', base: false, standId: 'st-amazonas' }],
     usuarios: [
       { id: 'u-admin', nombre: 'Organización de la feria', usuario: 'admin', rol: 'organizador', standId: null, clave: '1234' },
-      { id: 'u-arepas', nombre: 'Carmen Rivas', usuario: 'arepas', rol: 'emprendedor', standId: 'st-arepas', clave: '1234' },
-      { id: 'u-cafe', nombre: 'Luis Méndez', usuario: 'cafe', rol: 'emprendedor', standId: 'st-cafe', clave: '1234' },
+      { id: 'u-gurumis', nombre: 'Gurumis', usuario: 'gurumis', rol: 'emprendedor', standId: 'st-gurumis', clave: '1234' },
+      { id: 'u-sugarbloom', nombre: 'Sugar Bloom', usuario: 'sugarbloom', rol: 'emprendedor', standId: 'st-sugar-bloom', clave: '1234' },
+      { id: 'u-amazonas', nombre: 'Amazonas Shop', usuario: 'amazonas', rol: 'emprendedor', standId: 'st-amazonas', clave: '1234' },
+      { id: 'u-pescalo', nombre: 'Pescalo', usuario: 'pescalo', rol: 'emprendedor', standId: 'st-pescalo', clave: '1234' },
     ],
     stands: [
-      { id: 'st-arepas', nombre: 'Arepas Doña Carmen', emprendedor: 'Carmen Rivas' },
-      { id: 'st-cafe', nombre: 'Café de la Montaña', emprendedor: 'Luis Méndez' },
+      { id: 'st-gurumis', nombre: 'Gurumis', emprendedor: 'Gurumis' },
+      { id: 'st-sugar-bloom', nombre: 'Sugar Bloom', emprendedor: 'Sugar Bloom' },
+      { id: 'st-amazonas', nombre: 'Amazonas Shop', emprendedor: 'Amazonas Shop' },
+      { id: 'st-pescalo', nombre: 'Pescalo', emprendedor: 'Pescalo' },
     ],
     productos: [
-      p('p-reina', 'st-arepas', 'Arepa reina pepiada', 3.5, 20, '🫓', { 'l-mayor': 3 }),
-      p('p-pabellon', 'st-arepas', 'Arepa pabellón', 4.0, 15, '🫓'),
-      p('p-tequenos', 'st-arepas', 'Tequeños (6)', 2.5, 30, '🧀', { 'l-mayor': 2 }),
-      p('p-malta', 'st-arepas', 'Malta', 1.0, 24, '🥤'),
-      p('p-guayoyo', 'st-cafe', 'Guayoyo', 1.0, 50, '☕'),
-      p('p-marron', 'st-cafe', 'Marrón grande', 1.5, 40, '☕'),
-      p('p-golfeado', 'st-cafe', 'Golfeado', 2.0, 12, '🥐'),
-      p('p-torta', 'st-cafe', 'Última torta de chocolate', 3.0, 1, '🍰'),
+      p('p-conejita', 'st-gurumis', 'Conejita tejida con vestido', 15, 6, ''),
+      p('p-osito', 'st-gurumis', 'Osito amigurumi', 12, 8, ''),
+      p('p-pulpo', 'st-gurumis', 'Pulpo reversible tejido', 8, 10, ''),
+      p('p-monedero', 'st-gurumis', 'Monedero tejido', 5, 12, ''),
+      p('p-llavero-tejido', 'st-gurumis', 'Llavero tejido', 3, 25, ''),
+      p('p-galletas-6', 'st-sugar-bloom', 'Galletas decoradas (6)', 6, 20, ''),
+      p('p-caja-surtida', 'st-sugar-bloom', 'Caja de galletas surtidas (12)', 10, 10, ''),
+      p('p-galleta-gigante', 'st-sugar-bloom', 'Galleta gigante con chispas', 2.5, 30, ''),
+      p('p-marquesa-porcion', 'st-sugar-bloom', 'Marquesa de chocolate (porción)', 4, 16, ''),
+      p('p-marquesa-entera', 'st-sugar-bloom', 'Última marquesa entera', 18, 1, ''),
+      p('p-set-amazonas', 'st-amazonas', 'Set collar y pulsera', 15, 8, '', { 'l-mayor': 12 }),
+      p('p-collar-piedras', 'st-amazonas', 'Collar de piedras naturales', 12, 10, '', { 'l-mayor': 10 }),
+      p('p-collar-semillas', 'st-amazonas', 'Collar de semillas', 7, 15, ''),
+      p('p-pulsera-cuarzo', 'st-amazonas', 'Pulsera de cuarzo', 5, 20, ''),
+      p('p-pulsera-hilo', 'st-amazonas', 'Pulsera tejida de hilo', 2, 40, ''),
+      p('p-ballena', 'st-pescalo', 'Ballena amigurumi', 14, 6, ''),
+      p('p-tiburon', 'st-pescalo', 'Tiburón tejido', 12, 7, ''),
+      p('p-pez', 'st-pescalo', 'Pez payaso tejido', 6, 12, ''),
+      p('p-estrella', 'st-pescalo', 'Estrella de mar tejida', 5, 15, ''),
+      p('p-pulpito', 'st-pescalo', 'Pulpito mini', 4, 20, ''),
     ],
     ventas: [],
     cajas: [],
@@ -113,7 +129,7 @@ const NIVELES: { id: string; nombre: string; sellos: number; recompensa: Recompe
   },
   {
     id: 'n-viajero', nombre: 'Viajero', sellos: 2,
-    enElCamino: [{ sello: 1, recompensa: { tipo: 'producto', valor: 0, productoId: 'p-guayoyo', titulo: 'Guayoyo gratis', descripcion: 'En el Café de la Montaña.' } }],
+    enElCamino: [{ sello: 1, recompensa: { tipo: 'producto', valor: 0, productoId: 'p-galleta-gigante', titulo: 'Galleta gigante gratis', descripcion: 'En Sugar Bloom.' } }],
     recompensa: { tipo: 'personalizada', valor: 0, productoId: null, titulo: 'Entrada al sorteo', descripcion: 'Del cierre de la feria.' },
   },
 ]
@@ -127,7 +143,7 @@ function semillaPasaportes(): Pasaporte[] {
     codigo: 'PF-DEMO', cliente: { nombre: 'Ana Pérez', telefono: '04141234567' },
     nivelIndice: 1, nivel: NIVELES[1], totalNiveles: NIVELES.length, sellos: 0, standsSellados: [],
     tarjetasCompletadas: 1, terminado: false,
-    premios: [premio('ANA10X', NIVELES[0].recompensa, 'Explorador', 2), premio('GUAY01', NIVELES[1].enElCamino[0].recompensa, 'Viajero', 1)],
+    premios: [premio('ANA10X', NIVELES[0].recompensa, 'Explorador', 2), premio('GALL01', NIVELES[1].enElCamino[0].recompensa, 'Viajero', 1)],
   }]
 }
 
@@ -585,6 +601,8 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     soloOrganizador(u)
     const datos = cuerpo?.datos as Db | undefined
     if (!datos?.ventas) throw new Fallo(400, 'RESPALDO_INVALIDO', 'Ese respaldo no sirve.')
+    if (!datos.stands?.some((s) => db.stands.some((x) => x.id === s.id)))
+      throw new Fallo(409, 'RESPALDO_DE_OTROS_DATOS', 'Ese respaldo es de otros stands (los datos de prueba cambiaron).')
     const nuevas = db.ventas.filter((v) => !datos.ventas.some((x) => x.id === v.id))
     Object.assign(db, datos, { ventas: [...datos.ventas, ...nuevas], origen: 'restaurado' })
     return ok({ ok: true, ventas: db.ventas.length, ventasQueLlegaronDespues: nuevas.length, datos: {} })
@@ -963,7 +981,7 @@ export async function responderFalso(
       datosCobro: { ...sinDatos, banco: 'Banesco (0134)', telefono: '04141234567', documento: 'V-12345678', titular: s.nombre } },
   ])
   if (!db.pedidos.some((p) => p.pagoReportado)) {
-    const prod = db.productos.find((p) => p.standId === 'st-cafe') ?? db.productos[0]
+    const prod = db.productos.find((p) => p.standId === 'st-sugar-bloom' && p.precioUsd < 5) ?? db.productos[0]
     const total = prod.precioUsd * 2
     db.pedidos.push({
       id: 'ped-reportado', numero: 'C-009', standId: prod.standId, estado: 'pendiente',

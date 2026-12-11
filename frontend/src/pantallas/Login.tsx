@@ -71,7 +71,7 @@ export function Login({ onEntrar }: { onEntrar: (s: Sesion) => void }) {
             </button>
           </form>
           <div className="login__ayuda">
-            <span className="muted pequeno">Prueba: admin, arepas o cafe · clave 1234</span>
+            <span className="muted pequeno">Prueba: admin, gurumis, sugarbloom, amazonas o pescalo · clave 1234</span>
             <label className="interruptor pequeno">
               <input
                 type="checkbox"

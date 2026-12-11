@@ -229,7 +229,7 @@ export default function PanelPasaporte() {
                     </label>
                   )}
                   {n.recompensa.tipo === 'producto' && (
-                    <label>Id del producto<input value={n.recompensa.productoId ?? ''} placeholder="p-guayoyo"
+                    <label>Id del producto<input value={n.recompensa.productoId ?? ''} placeholder="p-galleta-gigante"
                       onChange={(e) => recompensa(i, { productoId: e.target.value || null })} /></label>
                   )}
                   <label>Título del premio<input value={n.recompensa.titulo} maxLength={60} placeholder="Lo escribe solo si lo dejas vacío"
@@ -265,7 +265,7 @@ export default function PanelPasaporte() {
           <p className="mc__ayuda">Vista previa</p>
           {primerNivel && (
             <Tarjeta diseno={b.diseno} nivel={primerNivel} sellos={Math.min(1, primerNivel.sellos)}
-              nombres={['Arepas Doña Carmen']} subtitulo={`${primerNivel.nombre} · 1 de ${primerNivel.sellos}`} />
+              nombres={['Sugar Bloom']} subtitulo={`${primerNivel.nombre} · 1 de ${primerNivel.sellos}`} />
           )}
 
           <div className="pp-caja">
