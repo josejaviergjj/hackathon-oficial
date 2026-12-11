@@ -48,4 +48,5 @@ Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
 ## Cómo correr el proyecto
 <!-- Cada rol actualiza su parte cuando tenga el setup -->
 - Frontend: por definir
-- Backend: por definir
+- Backend: `cd backend && npm install && npm run dev` → http://localhost:3001/api
+  (detalles y cómo añadir endpoints en `backend/README.md`)
