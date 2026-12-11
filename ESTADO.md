@@ -6,3 +6,4 @@ Una línea por avance, al final del archivo. Formato:
 - [00:00] [integ] Repo creado con el kit de coordinación.
 - [20:28] [integ] Roles asignados: Diego frontend, José Javier backend + capitán, Charlin integrador.
 - [20:53] [integ] Carlos conectado y listo
+- [21:03] [front] Diego conectado y listo
