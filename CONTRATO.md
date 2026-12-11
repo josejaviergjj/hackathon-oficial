@@ -65,8 +65,15 @@ Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
 | usuario | clave | rol | stand |
 |---|---|---|---|
 | `admin` | `1234` | organizador | — |
-| `arepas` | `1234` | emprendedor | `st-arepas` |
-| `cafe` | `1234` | emprendedor | `st-cafe` |
+| `gurumis` | `1234` | emprendedor | `st-gurumis` — Gurumis: muñecos y cosas tejidas (amigurumis) |
+| `sugarbloom` | `1234` | emprendedor | `st-sugar-bloom` — Sugar Bloom: galletas y marquesas |
+| `amazonas` | `1234` | emprendedor | `st-amazonas` — Amazonas Shop: collares y pulseras |
+| `pescalo` | `1234` | emprendedor | `st-pescalo` — Pescalo: muñecos tejidos del mar |
+
+Para la prueba del último producto: **"Última marquesa entera"** de Sugar Bloom (stock 1; la demo no
+la vende). Cada stand trae datos de cobro de ejemplo (pago móvil, transferencia, Zelle/Binance).
+Un respaldo de los datos anteriores (Arepas y Café) ya no se restaura: 409 `RESPALDO_DE_OTROS_DATOS`
+→ usar "Cargar demo".
 
 ## Tipos
 
