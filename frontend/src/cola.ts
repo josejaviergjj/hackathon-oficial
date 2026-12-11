@@ -10,6 +10,7 @@ import { ApiError, crearVenta, getHealth, SinConexionError, sincronizarVentas } 
 import { CLAVES, guardar, leer } from './almacenLocal'
 import { totalUsd } from './precios'
 import { hayConexion, sePuedeIntentar, suscribirRed } from './red'
+import { dispositivo } from './dispositivo'
 import type { Producto, Venta, VentaNueva } from './tipos'
 
 export interface Rechazada {
@@ -119,7 +120,8 @@ export async function sincronizar(): Promise<void> {
   const enviadas = estado.cola
   cambiar({ sincronizando: true, ultimoError: null })
   try {
-    const { resultados, productos } = await sincronizarVentas(enviadas)
+    const { resultados, productos } = await sincronizarVentas(enviadas, dispositivo().id)
+    guardar(CLAVES.ultimaSincronizacion, new Date().toISOString())
     const listas = new Set(resultados.filter((r) => r.estado !== 'rechazada').map((r) => r.id))
     const nuevasRechazadas: Rechazada[] = resultados
       .filter((r) => r.estado === 'rechazada')

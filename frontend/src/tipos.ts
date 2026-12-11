@@ -245,3 +245,57 @@ export interface ReporteGeneral {
   stockBajo?: StockBajo[]
   alertas: Alerta[]
 }
+
+// ---- Panel de sincronización (CONTRATO.md) ----
+export interface Latido {
+  dispositivoId: string
+  standId: string
+  nombre: string
+  pendientes: number
+  ultimaSincronizacion?: string
+  simulandoSinInternet?: boolean
+}
+export type EstadoStandSync = 'al_dia' | 'subiendo' | 'sin_conexion' | 'sin_cajas'
+export interface DispositivoEstado {
+  dispositivoId: string
+  nombre: string
+  usuario: string
+  estado: 'en_linea' | 'sin_conexion'
+  segundosSinLatido: number
+  pendientes: number
+  ultimoLatido: string
+  ultimaSincronizacion: string | null
+  simulandoSinInternet: boolean
+}
+export interface StandSync {
+  standId: string
+  nombre: string
+  estado: EstadoStandSync
+  pendientes: number
+  ventasHoy: number
+  ventasSinConexionHoy: number
+  rechazadasHoy: number
+  ultimaVentaRecibida: string | null
+  dispositivos: DispositivoEstado[]
+}
+export interface Sincronizacion {
+  en: string
+  stand: string
+  standId: string
+  dispositivo: string | null
+  usuario: string
+  ventas: number
+  creadas: number
+  yaExistian: number
+  rechazadas: number
+  rechazos: { id: string; codigo: string; error: string }[]
+  vendidasDesde: string
+  vendidasHasta: string
+}
+export interface EstadoDispositivos {
+  generadoEn: string
+  sinConexionTras: number
+  total: { stands: number; cajasEnLinea: number; cajasSinConexion: number; pendientes: number; rechazadasHoy: number }
+  stands: StandSync[]
+  sincronizaciones: Sincronizacion[]
+}

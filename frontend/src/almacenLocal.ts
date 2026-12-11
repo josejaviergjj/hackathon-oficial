@@ -15,6 +15,8 @@ export const CLAVES = {
   simularSinInternet: 'caja.simularSinInternet',
   datosFalsos: 'caja.datosFalsos',
   mock: 'caja.mock.db.v2',
+  dispositivo: 'caja.dispositivo',
+  ultimaSincronizacion: 'caja.ultimaSincronizacion',
 } as const
 
 export function leer<T>(clave: string, porDefecto: T): T {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ApiError, getPasaporte, getPremio, mensajeDeError } from '../api'
 import { mensajeErrorVenta } from '../cobro'
 import { usd } from '../formato'
-import { codigoLimpio } from '../pasaporte'
+import { codigoLimpio } from '../descuentoPremio'
 import type { Pasaporte, PremioConsultado } from '../tipos'
 
 /** Pasaporte elegido para la venta. Sin internet va solo el código: el sello se pone al subir. */

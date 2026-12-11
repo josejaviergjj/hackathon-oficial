@@ -9,6 +9,8 @@ import type {
   Config,
   EstadoCaja,
   ListaPrecios,
+  EstadoDispositivos,
+  Latido,
   Pasaporte,
   Pedido,
   PorMoneda,
@@ -64,9 +66,10 @@ export function setToken(t: string | null): void {
 
 const TIEMPO_MAXIMO_MS = 15000
 
-async function request<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+async function request<T>(metodo: string, ruta: string, cuerpo?: unknown, aunqueSimulado = false): Promise<T> {
   // "Simular sin internet" o navegador sin red: ni lo intentamos.
-  if (!sePuedeIntentar()) throw new SinConexionError()
+  // (El latido sí sale con la simulación activa, para que el panel la marque.)
+  if (aunqueSimulado ? !navigator.onLine : !sePuedeIntentar()) throw new SinConexionError()
   try {
     const r = await llamar<T>(metodo, ruta, cuerpo)
     marcarExito()
@@ -153,8 +156,13 @@ export const editarProducto = (id: string, cambios: CambiosProducto) =>
 export const borrarProducto = (id: string) => request<null>('DELETE', `/productos/${id}`)
 
 export const crearVenta = (venta: VentaNueva) => request<Venta>('POST', '/ventas', venta)
-export const sincronizarVentas = (ventas: VentaNueva[]) =>
-  request<RespuestaSync>('POST', '/ventas/sincronizar', { ventas })
+export const sincronizarVentas = (ventas: VentaNueva[], dispositivoId?: string) =>
+  request<RespuestaSync>('POST', '/ventas/sincronizar', { ventas, ...(dispositivoId ? { dispositivoId } : {}) })
+
+// ---- Panel de sincronización ----
+export const mandarLatido = (l: Latido) =>
+  request<{ ok: true; servidorEn: string; sinConexionTras: number }>('POST', '/dispositivos/latido', l, true)
+export const getEstadoDispositivos = () => request<EstadoDispositivos>('GET', '/dispositivos/estado')
 export const anularVenta = (id: string, motivo: string) =>
   request<Venta>('POST', `/ventas/${id}/anular`, { motivo })
 

@@ -3,6 +3,7 @@ import { ApiError, getConfig, getStand, getTasa, getYo, setToken } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
 import { MiCatalogo } from './catalogo'
+import { useLatido } from './latido'
 import { Caja } from './pantallas/Caja'
 import { AvisoRechazadas, IndicadorConexion } from './pantallas/Conexion'
 import { useCola } from './cola'
@@ -85,6 +86,9 @@ function App() {
     const id = setInterval(refrescar, 60_000)
     return () => clearInterval(id)
   }, [sesion, enLinea, refrescar])
+
+  // Latido de esta caja para el panel de sincronización del organizador.
+  useLatido(sesion?.usuario.rol === 'emprendedor' ? sesion.usuario.standId : null, `Caja de ${sesion?.usuario.nombre ?? ''}`)
 
   function entrar(s: Sesion) {
     guardar(CLAVES.sesion, s)

@@ -8,6 +8,11 @@ import { ahoraVenezuela, diaVenezuela, r2, STOCK_MINIMO } from './formato'
 import { LISTA_BASE, precioDe } from './precios'
 import type {
   Alerta,
+  DispositivoEstado,
+  EstadoStandSync,
+  Latido,
+  Sincronizacion,
+  StandSync,
   Config,
   LineaVenta,
   ListaPrecios,
@@ -39,6 +44,8 @@ interface Db {
   cajas: Omit<SesionCaja, 'esperado' | 'cantidadVentas'>[]
   pedidos: Pedido[]
   pasaportes: Pasaporte[]
+  dispositivos: (Latido & { usuario: string; ultimoLatido: string })[]
+  sincronizaciones: Omit<Sincronizacion, 'stand'>[]
 }
 
 const CONFIG: Config = {
@@ -80,8 +87,12 @@ function semilla(): Db {
     cajas: [],
     pedidos: [],
     pasaportes: semillaPasaportes(),
+    dispositivos: [],
+    sincronizaciones: [],
   }
 }
+
+const SIN_CONEXION_TRAS = 45 // segundos sin latido (3 latidos perdidos)
 
 // ---- Pasaporte de la feria (versión corta del backend: 1 sello por stand distinto) ----
 const NIVELES: { id: string; nombre: string; sellos: number; recompensa: Recompensa; enElCamino: { sello: number; recompensa: Recompensa }[] }[] = [
@@ -532,7 +543,72 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
       }
     })
     const standId = u.standId ?? ventas[0]?.standId
+    if (standId && ventas.length) {
+      const rechazos = resultados.filter((r) => r.estado === 'rechazada')
+      db.sincronizaciones.push({
+        en: ahoraVenezuela(), standId, usuario: u.nombre,
+        dispositivo: db.dispositivos.find((d) => d.dispositivoId === cuerpo?.dispositivoId)?.nombre ?? null,
+        ventas: ventas.length,
+        creadas: resultados.filter((r) => r.estado === 'creada').length,
+        yaExistian: resultados.filter((r) => r.estado === 'ya_existia').length,
+        rechazadas: rechazos.length,
+        rechazos: rechazos.map((r) => ({ id: r.id, codigo: r.codigo ?? '', error: r.error ?? '' })),
+        vendidasDesde: ventas[0].hechaEn, vendidasHasta: ventas.at(-1)!.hechaEn,
+      })
+    }
     return ok({ resultados, productos: db.productos.filter((p) => p.standId === standId) })
+  }
+  if (es('POST', '/dispositivos/latido')) {
+    const l = cuerpo as Latido
+    puedeVerStand(u, l.standId)
+    db.dispositivos = db.dispositivos.filter((d) => d.dispositivoId !== l.dispositivoId)
+    db.dispositivos.push({ ...l, usuario: u.nombre, ultimoLatido: new Date().toISOString() })
+    return ok({ ok: true, servidorEn: ahoraVenezuela(), sinConexionTras: SIN_CONEXION_TRAS })
+  }
+  if (es('GET', '/dispositivos/estado')) {
+    const hoy = diaVenezuela(ahoraVenezuela())
+    const stands = db.stands.filter((s) => u.rol === 'organizador' || s.id === u.standId)
+    const filas: StandSync[] = stands.map((s) => {
+      const dispositivos: DispositivoEstado[] = db.dispositivos
+        .filter((d) => d.standId === s.id)
+        .map((d) => {
+          const segundos = Math.round((Date.now() - Date.parse(d.ultimoLatido)) / 1000)
+          return {
+            dispositivoId: d.dispositivoId, nombre: d.nombre, usuario: d.usuario,
+            estado: d.simulandoSinInternet || segundos > SIN_CONEXION_TRAS ? 'sin_conexion' : 'en_linea',
+            segundosSinLatido: segundos, pendientes: d.pendientes, ultimoLatido: d.ultimoLatido,
+            ultimaSincronizacion: d.ultimaSincronizacion ?? null, simulandoSinInternet: !!d.simulandoSinInternet,
+          }
+        })
+      const ventasHoy = ventasDelDia(db, hoy, s.id, true)
+      const pendientes = dispositivos.reduce((t, d) => t + d.pendientes, 0)
+      const estado: EstadoStandSync = !dispositivos.length ? 'sin_cajas'
+        : dispositivos.some((d) => d.estado === 'sin_conexion') ? 'sin_conexion'
+        : pendientes ? 'subiendo' : 'al_dia'
+      return {
+        standId: s.id, nombre: s.nombre, estado, pendientes, dispositivos,
+        ventasHoy: ventasHoy.length,
+        ventasSinConexionHoy: ventasHoy.filter((v) => v.sinConexion).length,
+        rechazadasHoy: db.sincronizaciones.filter((x) => x.standId === s.id && diaVenezuela(x.en) === hoy).reduce((t, x) => t + x.rechazadas, 0),
+        ultimaVentaRecibida: ventasHoy.map((v) => v.recibidaEn).sort().at(-1) ?? null,
+      }
+    })
+    const todas = filas.flatMap((f) => f.dispositivos)
+    return ok({
+      generadoEn: ahoraVenezuela(), sinConexionTras: SIN_CONEXION_TRAS,
+      total: {
+        stands: filas.length,
+        cajasEnLinea: todas.filter((d) => d.estado === 'en_linea').length,
+        cajasSinConexion: todas.filter((d) => d.estado === 'sin_conexion').length,
+        pendientes: filas.reduce((t, f) => t + f.pendientes, 0),
+        rechazadasHoy: filas.reduce((t, f) => t + f.rechazadasHoy, 0),
+      },
+      stands: filas,
+      sincronizaciones: db.sincronizaciones
+        .filter((x) => stands.some((s) => s.id === x.standId))
+        .slice(-20).reverse()
+        .map((x) => ({ ...x, stand: stands.find((s) => s.id === x.standId)?.nombre ?? 'Stand' })),
+    })
   }
   if (es('POST', '/ventas/:id/anular')) {
     const venta = db.ventas.find((v) => v.id === partes[1])
@@ -676,6 +752,8 @@ export async function responderFalso(
   db.cajas ??= [] // datos guardados antes de existir los turnos de caja
   db.pedidos ??= []
   db.pasaportes ??= semillaPasaportes()
+  db.dispositivos ??= []
+  db.sincronizaciones ??= []
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
     guardar(CLAVES.mock, db)
