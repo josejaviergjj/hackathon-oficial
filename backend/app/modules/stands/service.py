@@ -49,6 +49,62 @@ def crear(nombre: str, usuario: str, emprendedor: str | None) -> dict:
         return dict(db["stands"][stand_id])
 
 
+def borrar(stand_id: str) -> dict:
+    """
+    Quita un stand de la feria.
+
+    Si ya vendió, se ARCHIVA: sale de la feria, del login y de las listas, pero sus
+    ventas siguen en el reporte general (el dinero se movió de verdad) y se puede
+    recuperar con `restaurar`. Si no vendió nada, se borra del todo con lo suyo.
+    """
+    from datetime import datetime
+
+    from app.core.config import ZONA
+    with almacen.transaccion() as db:
+        stand = db["stands"].get(stand_id)
+        if not stand:
+            raise NoEncontrado("El stand")
+        ventas = sum(1 for v in db["ventas"].values() if v["standId"] == stand_id)
+        usuarios = {uid: u for uid, u in db["usuarios"].items() if u.get("standId") == stand_id}
+        for uid in usuarios:
+            del db["usuarios"][uid]
+        del db["stands"][stand_id]
+        catalogo = db["catalogos_web"].pop(stand_id, None)
+        if ventas:
+            db["borrados"][stand_id] = {"stand": stand, "usuarios": usuarios, "catalogo": catalogo,
+                                        "ventas": ventas, "en": datetime.now(ZONA).isoformat()}
+            return {"ok": True, "standId": stand_id, "modo": "archivado", "ventas": ventas}
+        # Sin ventas: no queda nada que guardar.
+        for tabla in ("productos", "listas", "cuentas", "movimientos", "pedidos", "cajas", "metodos"):
+            for clave in [k for k, v in db[tabla].items() if isinstance(v, dict) and v.get("standId") == stand_id]:
+                del db[tabla][clave]
+        db["contadores"].pop(stand_id, None)
+        return {"ok": True, "standId": stand_id, "modo": "borrado", "ventas": 0}
+
+
+def borrados() -> list[dict]:
+    with almacen.leer() as db:
+        return sorted(({"standId": sid, "nombre": b["stand"]["nombre"], "ventas": b["ventas"], "en": b["en"]}
+                       for sid, b in db["borrados"].items()), key=lambda b: b["en"], reverse=True)
+
+
+def restaurar(stand_id: str) -> dict:
+    with almacen.transaccion() as db:
+        guardado = db["borrados"].get(stand_id)
+        if not guardado:
+            raise NoEncontrado("El stand archivado")
+        ocupados = {u["usuario"] for u in db["usuarios"].values()}
+        for u in guardado["usuarios"].values():
+            if u["usuario"] in ocupados:
+                raise ErrorDeNegocio(f"El usuario '{u['usuario']}' ya lo usa otro stand.", "USUARIO_REPETIDO", 409)
+        db["stands"][stand_id] = guardado["stand"]
+        db["usuarios"].update(guardado["usuarios"])
+        if guardado.get("catalogo") is not None:
+            db["catalogos_web"][stand_id] = guardado["catalogo"]
+        del db["borrados"][stand_id]
+        return dict(guardado["stand"])
+
+
 # ── Listas de precios ────────────────────────────────────────────────────────
 
 def listas(usuario: Usuario, stand_id: str) -> list[dict]:

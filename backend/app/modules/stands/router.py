@@ -17,6 +17,23 @@ def crear_stand(datos: StandIn, _: Usuario = Depends(solo_organizador)):
     return service.crear(datos.nombre, datos.usuario, datos.emprendedor)
 
 
+@router.get("/stands/archivados")
+def stands_archivados(_: Usuario = Depends(solo_organizador)):
+    """Los stands borrados que tenían ventas (se pueden recuperar)."""
+    return service.borrados()
+
+
+@router.delete("/stands/{stand_id}")
+def borrar_stand(stand_id: str, _: Usuario = Depends(solo_organizador)):
+    """Con ventas se archiva (sus ventas siguen en el reporte); sin ventas se borra del todo."""
+    return service.borrar(stand_id)
+
+
+@router.post("/stands/{stand_id}/restaurar")
+def restaurar_stand(stand_id: str, _: Usuario = Depends(solo_organizador)):
+    return service.restaurar(stand_id)
+
+
 @router.get("/stands/{stand_id}")
 def ver_stand(stand_id: str, usuario: Usuario = Depends(usuario_actual)):
     stand = service.obtener(stand_id)

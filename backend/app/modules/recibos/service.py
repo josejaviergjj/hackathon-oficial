@@ -71,12 +71,17 @@ def datos(venta_id: str, usuario: Usuario | None = None) -> dict:
         if usuario is not None:
             exigir_acceso_al_stand(usuario, venta["standId"])
         venta = dict(venta)
-        stand = dict(db["stands"].get(venta["standId"]) or {"nombre": "Stand", "emprendedor": ""})
+        archivado = (db.get("borrados") or {}).get(venta["standId"]) or {}
+        stand = dict(db["stands"].get(venta["standId"]) or archivado.get("stand")
+                     or {"nombre": "Stand", "emprendedor": ""})
         vendedor = (db["usuarios"].get(venta.get("vendedorId") or "") or {}).get("nombre")
         monedas = todas_las_monedas(db)
         metodos = todos_los_metodos(db)
         lista = (db["listas"].get(venta.get("listaId") or "") or {}).get("nombre") or "Detal"
-    catalogo = catalogo_de(venta["standId"])
+    if venta["standId"] in db["stands"]:
+        catalogo = catalogo_de(venta["standId"])
+    else:  # stand archivado: su recibo se sigue viendo, con lo que se guardó de él
+        catalogo = {**(archivado.get("catalogo") or {}), "disenoFinal": {}}
     tasas = venta.get("tasas") or {"USD": 1.0, "BS": venta["tasa"]}
     simbolo = lambda c: (monedas.get(c) or {}).get("simbolo") or c
 
