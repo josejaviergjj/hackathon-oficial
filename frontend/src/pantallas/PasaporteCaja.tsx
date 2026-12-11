@@ -117,6 +117,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
         >
           <input
             placeholder="Código PF-XXXX"
+            maxLength={20}
             autoCapitalize="characters"
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
@@ -149,6 +150,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
         >
           <input
             placeholder="Código del premio"
+            maxLength={20}
             autoCapitalize="characters"
             value={codigoPremio}
             onChange={(e) => setCodigoPremio(e.target.value)}

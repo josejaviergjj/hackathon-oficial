@@ -1684,3 +1684,10 @@ a.whatsapp {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   letter-spacing: 0.04em;
 }
+
+.conexion__error {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: var(--bad);
+  text-align: right;
+}

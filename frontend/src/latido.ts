@@ -27,7 +27,7 @@ export function useLatido(standId: string | null, nombrePorDefecto: string) {
       mandarLatido({
         dispositivoId: yo.id,
         standId,
-        nombre: dispositivo().nombre,
+        nombre: nombrePorDefecto, // "Caja de <usuario>": si la laptop la usa otro, sale el nombre nuevo
         pendientes: leer<{ standId: string }[]>(CLAVES.cola, []).filter((v) => v.standId === standId).length,
         ...(ultima ? { ultimaSincronizacion: ultima } : {}),
         simulandoSinInternet: leer(CLAVES.simularSinInternet, false),

@@ -120,6 +120,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
             {m?.pideReferencia && (
               <input
                 placeholder="Nº de referencia"
+                maxLength={30}
                 inputMode="numeric"
                 value={l.referencia}
                 onChange={(e) => cambiarLinea(l.clave, { referencia: e.target.value })}

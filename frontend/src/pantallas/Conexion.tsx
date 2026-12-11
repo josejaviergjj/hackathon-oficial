@@ -27,6 +27,9 @@ export function IndicadorConexion() {
         <input type="checkbox" checked={simulado} onChange={(e) => setSimularSinInternet(e.target.checked)} />
         Simular sin internet
       </label>
+      {ultimoError && cola.length > 0 && (
+        <span className="conexion__error" role="alert">No se pudo subir: {ultimoError}</span>
+      )}
     </div>
   )
 }

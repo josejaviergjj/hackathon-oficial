@@ -108,7 +108,9 @@ export async function vender(v: VentaNueva): Promise<ResultadoVenta> {
     }
   }
   const enCola = { ...v, sinConexion: true }
-  cambiar({ cola: [...estado.cola, enCola] })
+  // Relee la cola guardada por si otra pestaña la cambió (no pisar sus ventas).
+  const guardada = leer<VentaNueva[]>(CLAVES.cola, estado.cola)
+  cambiar({ cola: [...guardada.filter((x) => x.id !== enCola.id), enCola] })
   descontarLocal(enCola)
   return { tipo: 'en_cola' }
 }
@@ -154,6 +156,13 @@ export async function sincronizar(): Promise<void> {
 export function descartarRechazadas(standId: string) {
   cambiar({ rechazadas: estado.rechazadas.filter((r) => r.venta.standId !== standId) })
 }
+
+// ---------- Varias pestañas ----------
+// Si otra pestaña de este navegador cambia la cola, la tomamos (así no se pisan).
+window.addEventListener('storage', (e) => {
+  if (e.key === CLAVES.cola || e.key === CLAVES.rechazadas)
+    cambiar({ cola: leer(CLAVES.cola, []), rechazadas: leer(CLAVES.rechazadas, []) })
+})
 
 // ---------- Automático ----------
 // Al recuperar la conexión se sincroniza solo. Si la última llamada falló
