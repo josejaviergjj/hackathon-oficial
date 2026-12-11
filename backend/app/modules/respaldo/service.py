@@ -94,8 +94,8 @@ def restaurar(paquete: dict) -> dict:
         raise ErrorDeNegocio("El respaldo está dañado (meta).", "RESPALDO_INVALIDO")
     from app.db.semilla import VERSION_SEMILLA
     if (datos.get("meta") or {}).get("semilla", 1) != VERSION_SEMILLA:
-        raise ErrorDeNegocio("Ese respaldo es de los datos de prueba anteriores (Arepas y Café). "
-                             "Usa «Cargar demo» para empezar con los stands nuevos.", "RESPALDO_DE_OTROS_DATOS", 409)
+        raise ErrorDeNegocio("Ese respaldo es de unos datos de prueba anteriores (otros stands). "
+                             "Usa «Cargar demo» para empezar con los stands de la feria.", "RESPALDO_DE_OTROS_DATOS", 409)
     semilla = _ids_de_la_semilla()
 
     with almacen.transaccion() as db:

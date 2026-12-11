@@ -65,6 +65,8 @@ def cargar(reiniciar: bool = True) -> dict:
     admin = _usuario("u-admin")
     gurumis, sugar = _usuario("u-gurumis"), _usuario("u-sugarbloom")
     amazonas, pescalo = _usuario("u-amazonas"), _usuario("u-pescalo")
+    klia, roros = _usuario("u-klia"), _usuario("u-dulceroros")
+    asian, gamers = _usuario("u-asianmakeup"), _usuario("u-videogamers")
 
     # Monedas de la feria de frontera: euros y pesos colombianos, en efectivo.
     for codigo, nombre, simbolo, por_usd in (("EUR", "Euro", "€", 0.92), ("COP", "Peso colombiano", "COL$", 4000)):
@@ -83,8 +85,11 @@ def cargar(reiniciar: bool = True) -> dict:
 
     # Las cuatro cajas abrieron temprano con su fondo.
     fondos = {"st-gurumis": {"USD": 10, "BS": 2000, "COP": 20000}, "st-sugar-bloom": {"USD": 5, "BS": 1000},
-              "st-amazonas": {"USD": 5, "BS": 500}, "st-pescalo": {"USD": 10}}
-    duenos = {"st-gurumis": gurumis, "st-sugar-bloom": sugar, "st-amazonas": amazonas, "st-pescalo": pescalo}
+              "st-amazonas": {"USD": 5, "BS": 500}, "st-pescalo": {"USD": 10},
+              "st-klia": {"USD": 5}, "st-mi-dulce-roros": {"USD": 5, "BS": 1000},
+              "st-asian-makeup": {"USD": 10}, "st-videogamers": {"USD": 10}}
+    duenos = {"st-gurumis": gurumis, "st-sugar-bloom": sugar, "st-amazonas": amazonas, "st-pescalo": pescalo,
+              "st-klia": klia, "st-mi-dulce-roros": roros, "st-asian-makeup": asian, "st-videogamers": gamers}
     abiertas = []
     for stand, fondo in fondos.items():
         try:
@@ -132,6 +137,16 @@ def cargar(reiniciar: bool = True) -> dict:
                           _mas(horas[4], 15), tasa=tasa)),
         (pescalo, _venta("st-pescalo", [("p-pez", 1), ("p-estrella", 1)], [pm(11 * tasa, "48230011")],
                          _mas(horas[4], 20), tasa=tasa, tarjeta=pedro["codigo"])),
+        (roros, _venta("st-mi-dulce-roros", [("p-quesillo", 2), ("p-brownie", 1)], [usd(10)], _mas(horas[4], 25),
+                       tasa=tasa, vuelto=[{"moneda": "USD", "monto": 2}])),
+        (asian, _venta("st-asian-makeup", [("p-serum", 1), ("p-mascarilla", 2)],
+                       [{"metodo": "zelle", "moneda": "USD", "monto": 17, "referencia": "ZL99001122"}],
+                       _mas(horas[4], 30), tasa=tasa)),
+        (klia, _venta("st-klia", [("p-zarcillos-resina", 1), ("p-scrunchie", 2)], [pm(10 * tasa, "48241234")],
+                      _mas(horas[4], 35), tasa=tasa)),
+        (gamers, _venta("st-videogamers", [("p-poster-a2", 1), ("p-stickers", 1)],
+                        [{"metodo": "binance", "moneda": "USDT", "monto": 10, "referencia": "BN44556677"}],
+                        _mas(horas[4], 40), tasa=tasa)),
     ]
     creadas = []
     for usuario, datos in con_internet:
