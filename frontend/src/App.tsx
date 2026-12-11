@@ -89,6 +89,16 @@ function App() {
   const [standVisto, setStandVisto] = useState<string | null>(null)
   /** Móvil: la barra lateral se abre como cajón. */
   const [menuAbierto, setMenuAbierto] = useState(false)
+  /** Escritorio: barra plegada a solo íconos (se recuerda en este dispositivo). */
+  const [plegada, setPlegada] = useState<boolean>(() => leer(CLAVES.menuPlegado, false))
+  const alternarMenu = () => {
+    if (window.matchMedia('(max-width: 900px)').matches) setMenuAbierto(true)
+    else
+      setPlegada((p) => {
+        guardar(CLAVES.menuPlegado, !p)
+        return !p
+      })
+  }
   const { enLinea } = useRed()
   const { cola } = useCola()
 
@@ -150,7 +160,7 @@ function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${plegada ? 'app--plegada' : ''}`}>
       <aside className={`lateral ${menuAbierto ? 'lateral--abierta' : ''}`} aria-label="Menú">
         <div className="marca">
           <img src="/icono.svg" alt="" />
@@ -169,6 +179,7 @@ function App() {
                   key={m.id}
                   className={`lateral__item ${m.id === actual && !standVisto ? 'lateral__item--activo' : ''}`}
                   aria-current={m.id === actual && !standVisto ? 'page' : undefined}
+                  title={plegada ? m.texto : undefined}
                   onClick={() => {
                     setVista(m.id)
                     setStandVisto(null)
@@ -176,7 +187,7 @@ function App() {
                   }}
                 >
                   <Icono nombre={m.icono} />
-                  {m.texto}
+                  <span className="lateral__texto">{m.texto}</span>
                 </button>
               ))}
             </div>
@@ -184,7 +195,7 @@ function App() {
         </nav>
 
         <div className="lateral__pie">
-          <div className="tasa-mini" title="Tasa del día">
+          <div className="tasa-mini" title={tasa ? `Tasa del día: 1 $ = ${bs(tasa.bsPorUsd)}` : 'Sin tasa'}>
             <span>Tasa del día</span>
             <strong>{tasa ? <>1 $ = {bs(tasa.bsPorUsd)}</> : 'Sin tasa'}</strong>
           </div>
@@ -204,7 +215,12 @@ function App() {
 
       <div className="principal">
         <header className="cabecera">
-          <button className="cabecera__menu" aria-label="Abrir menú" onClick={() => setMenuAbierto(true)}>
+          <button
+            className="cabecera__menu"
+            aria-label={plegada ? 'Desplegar menú' : 'Plegar menú'}
+            title={plegada ? 'Desplegar menú' : 'Plegar menú'}
+            onClick={alternarMenu}
+          >
             <Icono nombre="menu" />
           </button>
           <div className="cabecera__titulo">

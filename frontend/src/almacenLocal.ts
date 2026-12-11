@@ -16,6 +16,7 @@ export const CLAVES = {
   datosFalsos: 'caja.datosFalsos',
   mock: 'caja.mock.db.v2',
   dispositivo: 'caja.dispositivo',
+  menuPlegado: 'caja.menuPlegado',
   ultimaSincronizacion: 'caja.ultimaSincronizacion',
 } as const
 

@@ -445,8 +445,8 @@ h3 {
   font-size: 0.86rem;
 }
 .cabecera__menu {
-  display: none;
   padding: 0.45rem;
+  color: var(--muted);
 }
 .velo {
   display: none;
@@ -1553,5 +1553,51 @@ a.whatsapp {
     content: 'Simular';
     font-size: 0.8rem;
     margin-left: 0.3rem;
+  }
+}
+
+/* ---------- Barra lateral plegada (escritorio): solo íconos ---------- */
+@media (min-width: 901px) {
+  .app {
+    transition: grid-template-columns 0.2s ease;
+  }
+  .app--plegada {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .app--plegada .lateral {
+    padding-inline: 0.75rem;
+    align-items: center;
+  }
+  .app--plegada .marca {
+    padding: 0.2rem 0;
+  }
+  .app--plegada .marca > div,
+  .app--plegada .lateral__texto,
+  .app--plegada .usuario-mini__datos,
+  .app--plegada .tasa-mini {
+    display: none;
+  }
+  .app--plegada .lateral__titulo {
+    height: 1px;
+    padding: 0;
+    margin: 0.2rem 0.6rem 0.35rem;
+    overflow: hidden;
+    background: rgb(255 255 255 / 10%);
+    font-size: 0;
+  }
+  .app--plegada .lateral__nav,
+  .app--plegada .lateral__grupo {
+    width: 100%;
+  }
+  .app--plegada .lateral__item {
+    justify-content: center;
+    padding: 0.65rem 0;
+  }
+  .app--plegada .lateral__item--activo::before {
+    left: -0.75rem;
+  }
+  .app--plegada .usuario-mini {
+    flex-direction: column;
+    padding: 0;
   }
 }
