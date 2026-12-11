@@ -62,7 +62,7 @@ export default function MiPasaporte({ llave }: { llave: string }) {
       </div>
       {!p.terminado && (
         <p className="pp-suave">
-          Te faltan {p.nivel.sellos - p.sellos} para «{p.nivel.recompensa.titulo}».
+          {p.nivel.sellos - p.sellos === 1 ? 'Te falta 1 sello' : `Te faltan ${p.nivel.sellos - p.sellos} sellos`} para «{p.nivel.recompensa.titulo}».
         </p>
       )}
 
@@ -72,7 +72,7 @@ export default function MiPasaporte({ llave }: { llave: string }) {
           <QRCodeSVG value={p.codigo} size={200} marginSize={1} />
         </div>
         <strong>{p.codigo}</strong>
-        <span className="pp-suave">La caja escanea este QR o escribe el código.</span>
+        <span className="pp-suave">Al pagar, dile este código a la caja: te pone el sello del stand y ve tus premios.</span>
       </section>
 
       {disponibles.length > 0 && (
@@ -84,7 +84,11 @@ export default function MiPasaporte({ llave }: { llave: string }) {
                 <strong>{x.titulo}</strong>
                 <div className="pp-suave">{x.descripcion}</div>
                 <span className="pp-premio__codigo">{x.codigo}</span>
-                <span className="pp-suave">Muestra este código en la caja para usarlo.</span>
+                <span className="pp-suave">
+                  {x.tipo === 'producto'
+                    ? 'Pídelo en el stand que lo vende: dale tu código ' + p.codigo + ' o este código del premio.'
+                    : 'Al pagar en cualquier stand, dale tu código ' + p.codigo + ' (o este) y la caja lo aplica.'}
+                </span>
               </li>
             ))}
           </ul>
