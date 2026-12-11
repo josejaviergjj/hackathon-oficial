@@ -645,3 +645,46 @@ stand (todos o ninguno) y cada caja lo ve en Pedidos como los del QR (`origen: "
   · 409 `SIN_STOCK` · 400 `PRODUCTO_INVALIDO` · 404 `CATALOGO_NO_PUBLICADO` (si falla uno, no se crea ninguno).
   Cada pedido se sigue con `GET /api/publico/pedidos/:id` (guardar los ids en el teléfono).
 - `GET /api/feria` y `PATCH /api/feria` 🔒 (organizador): nombre, eslogan, descripcion, lugar, horario, logo, color.
+
+## Cuentas: dónde está el dinero
+
+**Método ≠ cuenta.** El método es CÓMO paga el cliente (pago móvil, divisas, Zelle); la cuenta es
+DÓNDE cae (Banesco, "Caja $"). Una cuenta agrupa varios métodos; un método cae en una sola cuenta de
+cada stand. Una moneda por cuenta. Cada stand nace con tres: "Caja $" (divisas), "Caja Bs"
+(efectivo_bs) y "Pago móvil" (pago_movil).
+
+**El saldo se calcula:** saldo inicial + cobros de sus métodos − vuelto (la cuenta de efectivo de esa
+moneda) ± movimientos. Una venta anulada sale sola; una sincronizada entra sola.
+
+```ts
+interface Cuenta { id: string; standId: string; nombre: string; moneda: string; saldoInicial: number;
+  esEfectivo: boolean; activa: boolean; metodos: string[]; nombresMetodos: string[];
+  datosCobro: { banco, telefono, documento, titular, correo, numeroCuenta: string | null };
+  saldo: number; saldoUsd: number; entradas: number; salidas: number }
+interface Movimiento { id: string; cuentaId: string; tipo: "ingreso" | "retiro" | "transferencia";
+  monto: number /* con signo */; moneda: string; concepto: string; en: string; tasa?: number; grupo?: string;
+  anulado: null | { en: string; por: string; motivo: string } }
+```
+- `GET /api/stands/:standId/cuentas` 🔒 → `{ cuentas: Cuenta[], sinCuenta: { metodo, nombre, moneda, monto, montoUsd }[], totalUsd, tasas }`
+  (`sinCuenta` = lo cobrado por métodos que no están en ninguna cuenta: avisar "asígnalo a una cuenta").
+- `POST /api/stands/:standId/cuentas` 🔒 `{ nombre, moneda, saldoInicial, esEfectivo, metodos: ["pago_movil"], datosCobro: {…} }` → 201 `Cuenta`
+  · 409 `CUENTA_REPETIDA` · 400 `MONEDA_DISTINTA` (método de otra moneda). Asignar un método lo saca de la otra cuenta.
+- `PATCH /api/cuentas/:id` 🔒 nombre, saldoInicial, esEfectivo, activa, metodos, datosCobro (la moneda no cambia).
+- `GET /api/cuentas/:id/movimientos` 🔒 → `{ cuenta, saldo, lineas: { tipo: "inicial"|"cobro"|"vuelto"|"ingreso"|"retiro"|"transferencia", fecha, concepto, monto, saldo, ventaId?, movimientoId?, anulado? }[] }` (lo más nuevo primero, con saldo corrido).
+- `POST /api/cuentas/:id/movimientos` 🔒 `{ tipo: "ingreso"|"retiro", monto, concepto }` → 201 · 409 `SALDO_INSUFICIENTE`
+- `POST /api/cuentas/transferencias` 🔒 `{ desde, hacia, monto, montoDestino?, concepto? }` → 201 `{ grupo, sale, entra }`.
+  Entre monedas usa la tasa del día salvo que mandes `montoDestino`. 409 `SALDO_INSUFICIENTE`.
+- `POST /api/movimientos/:id/anular` 🔒 `{ motivo }` → anula también su pareja de la transferencia.
+- `GET /api/cuentas/resumen` 🔒 (organizador) → `{ stands: { standId, nombre, totalUsd, cuentas[] }[], totalUsd }`
+
+## Pago móvil reportado por el comprador (QR y feria)
+
+- `GET /api/publico/stands/:id/catalogo` trae `datosDePago`: las cuentas con datos de cobro y sus métodos con referencia:
+  `[{ "metodo": "pago_movil", "nombre": "Pago móvil", "moneda": "BS", "cuenta": "Banesco", "banco": "Banesco (0134)", "telefono": "0414…", "documento": "V-…", "titular": "Carmen Rivas" }]`
+- `POST /api/publico/pedidos/:id/pago` (sin login) `{ metodo: "pago_movil", referencia, monto /* en Bs */, banco?, telefono?, captura?: "data:image/jpeg;base64,…" (reducida, máx ~500 KB) }`
+  → 200 `Pedido` con `pagoReportado: { metodo, nombre, moneda, monto, montoUsd, faltaUsd, referencia, banco, captura, en, estado: "por_verificar"|"verificado"|"rechazado", motivo }`
+  · 409 `PAGO_MOVIL_REPETIDO` (la referencia ya se usó en una venta u otro pedido: el intento queda en
+  `intentosRepetidos` y sale en el reporte como alerta `PAGO_REPORTADO_REPETIDO`) · 400 `METODO_INVALIDO` / `FALTA_REFERENCIA`.
+- `PATCH /api/pedidos/:id/pago` 🔒 `{ estado: "verificado"|"rechazado", motivo? }` (el stand lo revisa en Pedidos).
+- Al cobrar el pedido la caja precarga la referencia en el pago móvil y manda `pedidoId`: así no sale como
+  repetida. Si OTRA venta trae una referencia reportada en un pedido → 409 `PAGO_MOVIL_REPETIDO`.
