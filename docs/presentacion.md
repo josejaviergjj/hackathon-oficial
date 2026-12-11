@@ -45,6 +45,15 @@ URL: **https://hackathon-oficial.vercel.app** · usuarios de prueba: `admin`, `a
 
 **Momento wow:** paso 8 — cortar, vender y sincronizar sin duplicar.
 
+**Extra si sobra tiempo (o en las preguntas): Pasaporte de la feria.** Desde `admin` → Pasaporte →
+**Ver QR de la entrada**. Un jurado lo escanea, se inscribe (nombre + teléfono) y le queda su pasaporte
+en el teléfono con su QR. Cobro algo en **Arepas** y algo en **Café** escaneando su QR en la caja: cada
+stand le pone su sello con su logo, completa "Explorador" y le aparece el premio **10 %** con su código.
+> "El pasaporte mueve a la gente entre los stands: el organizador gana, el emprendedor gana y el visitante se lleva un premio."
+
+Antes de la demo: inscribirse una vez en https://hackathon-oficial.vercel.app/pasaporte desde el teléfono
+para tener uno de respaldo por si el jurado no quiere escanear.
+
 ## 4. Equipo y cierre (10 s)
 
 | Persona | Rol | Qué construyó |
