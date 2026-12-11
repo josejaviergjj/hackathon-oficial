@@ -50,6 +50,26 @@ def _ids_de_la_semilla() -> dict[str, set]:
     return {t: set(temporal.datos[t]) for t in CONFIGURACION}
 
 
+def _completar_cuentas(cuentas: dict, clave: str, del_servidor: dict) -> None:
+    """
+    Una cuenta que nació en el servidor después del reinicio, para un stand que el
+    respaldo ya tiene con cuentas: no se duplica, pero se aprovecha lo que el
+    respaldo no tenía (un respaldo viejo no traía datos de cobro ni los métodos
+    nuevos). Así el comprador del QR sigue viendo cómo pagar.
+    """
+    propias = [c for c in cuentas.values() if c.get("standId") == del_servidor.get("standId")]
+    datos = del_servidor.get("datosCobro") or {}
+    cubiertos = {m for c in propias for m in c.get("metodos", [])}
+    if any(datos.values()):
+        for cuenta in propias:
+            if not any((cuenta.get("datosCobro") or {}).values()) and \
+                    set(cuenta.get("metodos", [])) & set(del_servidor.get("metodos", [])):
+                cuenta["datosCobro"] = dict(datos)
+    libres = [m for m in del_servidor.get("metodos", []) if m not in cubiertos]
+    if libres and clave not in cuentas:
+        cuentas[clave] = {**del_servidor, "metodos": libres}
+
+
 def info_datos(db: dict) -> dict:
     meta = db.get("meta") or {}
     return {"creadosEn": meta.get("creadosEn"), "origen": meta.get("origen", "desconocido"),
@@ -87,7 +107,8 @@ def restaurar(paquete: dict) -> dict:
         for tabla in CONFIGURACION:
             for clave, valor in actual[tabla].items():
                 if tabla == "cuentas" and valor.get("standId") in stands_con_cuentas:
-                    continue  # las cuentas que nacieron solas tras el reinicio duplicarían las del respaldo
+                    _completar_cuentas(nuevo["cuentas"], clave, valor)
+                    continue  # no se duplica lo que el respaldo ya tenía
                 if clave not in nuevo[tabla] and clave not in semilla[tabla]:
                     nuevo[tabla][clave] = valor  # creado después del reinicio
 
