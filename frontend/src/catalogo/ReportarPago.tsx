@@ -218,7 +218,7 @@ export function ReportarPago({
         <strong>Ya pagué</strong>
         <label>
           Referencia
-          <input value={referencia} onChange={(e) => setReferencia(e.target.value)} inputMode="numeric" maxLength={30} required placeholder="Últimos dígitos del comprobante" />
+          <input value={referencia} onChange={(e) => setReferencia(e.target.value)} inputMode="numeric" minLength={4} maxLength={30} required autoComplete="off" placeholder="Últimos dígitos del comprobante (mín. 4)" />
         </label>
         <div className="rp-dos">
           <label>

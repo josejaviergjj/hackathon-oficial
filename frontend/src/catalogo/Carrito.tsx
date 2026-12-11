@@ -56,7 +56,10 @@ export function Carrito(props: {
   const [pedido, setPedidoEstado] = useState<Pedido | null>(() => leerGuardado(standId)?.pedido ?? null)
   /** El servidor ya no tiene el pedido (se reinició): se ofrece reenviarlo. */
   const [perdido, setPerdido] = useState(false)
-  const [borrador, setBorrador] = useState<PagoBorrador | null>(null)
+  /** Lo escrito en el pago, con el pedido al que pertenece: un pedido nuevo empieza en blanco. */
+  const [borradorDe, setBorradorDe] = useState<{ pedidoId: string; datos: PagoBorrador } | null>(null)
+  const setBorrador = (b: PagoBorrador | null, pedidoId = pedido?.id) =>
+    setBorradorDe(b && pedidoId ? { pedidoId, datos: b } : null)
   const [reenviando, setReenviando] = useState(false)
   const [errorReenvio, setErrorReenvio] = useState<string | null>(null)
   const setPedido = (p: Pedido) => {
@@ -104,6 +107,7 @@ export function Carrito(props: {
         items: pedido.lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad })),
         nota: pedido.nota,
       })
+      if (borradorDe) setBorradorDe({ ...borradorDe, pedidoId: nuevo.id }) // el pago escrito pasa al reenviado
       setPedido(nuevo)
       setPerdido(false)
     } catch (e) {
@@ -192,7 +196,7 @@ export function Carrito(props: {
                 standId={standId}
                 datos={datosDePago}
                 onActualizado={setPedido}
-                borrador={borrador}
+                borrador={borradorDe?.pedidoId === pedido.id ? borradorDe.datos : null}
                 onBorrador={(b) => setBorrador(b.referencia.trim() ? b : null)}
                 onPerdido={(b) => {
                   setBorrador(b)
