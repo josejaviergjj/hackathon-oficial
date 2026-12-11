@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { getReporteGeneral, getReporteStand, mensajeDeError } from '../api'
+import { getProductos, getReporteGeneral, getReporteStand, mensajeDeError } from '../api'
+import { urlCatalogo } from '../catalogo/api'
 import { bs, diaVenezuela, usd } from '../formato'
 import { useRed } from '../red'
-import type { Alerta, Config, MontoPorMetodo, PorMoneda, ReporteGeneral, ReporteStand, StockBajo } from '../tipos'
+import type { Alerta, Config, MontoPorMetodo, PorMoneda, Producto, ReporteGeneral, ReporteStand, StockBajo } from '../tipos'
 import { enMoneda, porUsd } from '../monedas'
 import { Barras } from './Barras'
 import { Cifra } from '../cifra'
@@ -125,6 +126,100 @@ function SelectorFecha({ fecha, setFecha }: { fecha: string; setFecha: (f: strin
   )
 }
 
+type Vendido = ReporteStand['productos'][number]
+
+const unidades = (n: number) => `${n} u.`
+/** "Pulpo reversible ×2 · Llavero ×1 · …": los 3 que más se vendieron (por unidades). */
+const masVendidos = (ps: Vendido[]) =>
+  [...ps]
+    .sort((a, b) => b.cantidad - a.cantidad || b.totalUsd - a.totalUsd)
+    .slice(0, 3)
+    .map((p) => `${p.nombre} ×${p.cantidad}`)
+    .join(' · ')
+
+/** Todos los productos del stand: vendidos hoy, total y stock que queda; el más vendido arriba. */
+function ProductosDelStand({ standId, vendidos }: { standId: string; vendidos: Vendido[] }) {
+  const [productos, setProductos] = useState<Producto[] | null>(null)
+  const cargar = () => {
+    getProductos(standId).then(setProductos).catch(() => setProductos((p) => p ?? []))
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(cargar, [standId, vendidos])
+
+  const porId = new Map(vendidos.map((v) => [v.productoId, v]))
+  const filas = [
+    ...(productos ?? []).map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      emoji: p.emoji,
+      precio: p.precioUsd as number | null,
+      stock: p.stock as number | null,
+      minimo: p.stockMinimo ?? 3,
+      cantidad: porId.get(p.id)?.cantidad ?? 0,
+      totalUsd: porId.get(p.id)?.totalUsd ?? 0,
+    })),
+    // Vendidos que ya no están en el catálogo (borrados): igual cuentan.
+    ...vendidos
+      .filter((v) => productos && !productos.some((p) => p.id === v.productoId))
+      .map((v) => ({ id: v.productoId, nombre: v.nombre, emoji: '', precio: null, stock: null, minimo: 3, cantidad: v.cantidad, totalUsd: v.totalUsd })),
+  ].sort((a, b) => b.cantidad - a.cantidad || b.totalUsd - a.totalUsd || a.nombre.localeCompare(b.nombre))
+  const estrella = filas[0]?.cantidad ? filas[0] : null
+
+  return (
+    <section className="tarjeta productos-stand">
+      <div className="productos-stand__cabeza">
+        <h3>Productos</h3>
+        {estrella && (
+          <p className="productos-stand__estrella">
+            El más vendido: <strong>{estrella.nombre}</strong>, {unidades(estrella.cantidad)}, {usd(estrella.totalUsd)}
+          </p>
+        )}
+      </div>
+      {!productos ? (
+        <p className="muted pequeno">Cargando productos…</p>
+      ) : filas.length === 0 ? (
+        <p className="muted">Este stand aún no tiene productos.</p>
+      ) : (
+        <div className="tabla-envoltura">
+          <table className="tabla">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th className="num">Precio</th>
+                <th className="num">Vendidos</th>
+                <th className="num">Total</th>
+                <th className="num">Queda</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.id} className={f.cantidad ? '' : 'productos-stand__sin'}>
+                  <td>{f.emoji && <span aria-hidden="true">{f.emoji} </span>}{f.nombre}</td>
+                  <td className="num">{f.precio == null ? '—' : usd(f.precio)}</td>
+                  <td className="num"><strong>{f.cantidad}</strong></td>
+                  <td className="num">{usd(f.totalUsd)}</td>
+                  <td className="num">
+                    {f.stock == null ? (
+                      <span className="muted">—</span>
+                    ) : f.stock <= 0 ? (
+                      <span className="etiqueta etiqueta--agotado">Agotado</span>
+                    ) : (
+                      <>
+                        {f.stock}
+                        {f.stock <= f.minimo && <span className="etiqueta etiqueta--pocos">Quedan pocos</span>}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** Reporte del día de un stand (emprendedor, o el organizador desde Stands). */
 export function ReporteDelStand({ standId, config }: { standId: string; config: Config | null }) {
   const { fecha, setFecha, datos: r, error, enLinea } = useReporte<ReporteStand>(
@@ -135,7 +230,10 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
     <div className="pantalla">
       <div className="encabezado">
         <h2>{r?.nombre ?? 'Reporte del día'}</h2>
-        <SelectorFecha fecha={fecha} setFecha={setFecha} />
+        <div className="encabezado__acciones">
+          <a className="boton boton-catalogo" href={urlCatalogo(standId)} target="_blank" rel="noreferrer">Catálogo ↗</a>
+          <SelectorFecha fecha={fecha} setFecha={setFecha} />
+        </div>
       </div>
       {!enLinea && <p className="aviso">Sin conexión: el reporte se actualiza al volver el internet. Las ventas pendientes aún no cuentan.</p>}
       {error && <p className="error">{error}</p>}
@@ -152,6 +250,7 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
             <Cifra titulo="Total" valor={usd(r.totalUsd)} detalle={bs(r.totalBs)} icono="general" destacada />
             <Cifra titulo="Ticket promedio" valor={usd(r.cantidadVentas ? r.totalUsd / r.cantidadVentas : 0)} detalle="por venta" icono="caja" tono="violeta" />
           </div>
+          <ProductosDelStand standId={standId} vendidos={r.productos} />
           <Alertas alertas={r.alertas} />
           <ListaStockBajo items={r.stockBajo} />
           {r.caja && (
@@ -176,19 +275,6 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
             <Caja titulo="Efectivo en caja" montos={r.efectivoEnCaja} />
             <Caja titulo="Vuelto entregado" montos={r.vueltoEntregado} />
           </div>
-          <Barras
-            titulo="Productos vendidos"
-            subtitulo="Lo que más dinero dejó hoy, en $."
-            vacio="Aún no hay ventas este día."
-            columnas={['Producto', 'Total', 'Cant.']}
-            filas={r.productos.map((p) => ({
-              id: p.productoId,
-              nombre: p.nombre,
-              valor: p.totalUsd,
-              etiqueta: usd(p.totalUsd),
-              detalle: `${p.cantidad} vendidos`,
-            }))}
-          />
         </>
       )}
     </div>
@@ -198,6 +284,23 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
 /** Organizador: reporte general de la feria. */
 export function ReporteGeneralVista({ config, onVerStand }: { config: Config | null; onVerStand: (standId: string) => void }) {
   const { fecha, setFecha, datos: r, error, enLinea } = useReporte<ReporteGeneral>(getReporteGeneral, [])
+  // Los 3 más vendidos de cada stand que vendió (el reporte general no los trae).
+  const [top, setTop] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!r) return
+    let vivo = true
+    const conVentas = r.stands.filter((s) => s.cantidadVentas > 0)
+    Promise.all(
+      conVentas.map((s) =>
+        getReporteStand(s.standId, r.fecha)
+          .then((d) => [s.standId, masVendidos(d.productos)] as const)
+          .catch(() => [s.standId, ''] as const),
+      ),
+    ).then((pares) => vivo && setTop(Object.fromEntries(pares)))
+    return () => {
+      vivo = false
+    }
+  }, [r])
   return (
     <div className="pantalla">
       <div className="encabezado">
@@ -226,6 +329,7 @@ export function ReporteGeneralVista({ config, onVerStand }: { config: Config | n
               valor: s.totalUsd,
               etiqueta: usd(s.totalUsd),
               detalle: `${s.cantidadVentas} ${s.cantidadVentas === 1 ? 'venta' : 'ventas'}`,
+              nota: top[s.standId] || undefined,
               onClick: () => onVerStand(s.standId),
             }))}
           />

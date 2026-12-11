@@ -3,6 +3,7 @@ import { borrarStand, crearStand, getStands, getStandsArchivados, mensajeDeError
 import { useRed } from '../red'
 import type { Stand } from '../tipos'
 import { TarjetaDemo } from './Respaldo'
+import { urlCatalogo } from '../catalogo/api'
 
 /** Organizador: ver y crear stands (cada stand trae su usuario emprendedor). */
 export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => void }) {
@@ -94,6 +95,7 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
             </div>
             <div className="acciones">
               <button onClick={() => onVerReporte(s.id)}>Reporte del día</button>
+              <a className="boton boton-catalogo" href={urlCatalogo(s.id)} target="_blank" rel="noreferrer">Catálogo ↗</a>
               <button className="peligro" disabled={!enLinea} onClick={() => borrar(s)}>Borrar</button>
             </div>
           </div>

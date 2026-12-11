@@ -11,6 +11,8 @@ export interface FilaBarra {
   etiqueta: string
   /** Lo que se agrega en el tooltip y en la tabla. */
   detalle?: string
+  /** Una línea debajo de la fila (p. ej. los 3 más vendidos del stand). */
+  nota?: string
   onClick?: () => void
 }
 
@@ -68,7 +70,10 @@ export function Barras({
           <tbody>
             {ordenadas.map((f) => (
               <tr key={f.id}>
-                <td>{f.nombre}</td>
+                <td>
+                  {f.nombre}
+                  {f.nota && <div className="muted pequeno">{f.nota}</div>}
+                </td>
                 {columnas[2] && <td className="num">{f.detalle}</td>}
                 <td className="num">{f.etiqueta}</td>
                 {ordenadas.some((x) => x.onClick) && (
@@ -92,6 +97,7 @@ export function Barras({
                   <span className="barras__barra" style={{ '--p': Math.max(pct, f.valor > 0 ? 1.5 : 0), animationDelay: `${i * 60}ms` } as CSSProperties} />
                   <span className="barras__valor">{f.etiqueta}</span>
                 </span>
+                {f.nota && <span className="barras__nota">{f.nota}</span>}
                 {encima === f.id && (
                   <span className="barras__tooltip" role="tooltip">
                     <strong>{f.nombre}</strong>

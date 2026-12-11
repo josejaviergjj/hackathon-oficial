@@ -3415,3 +3415,67 @@ button.vuelto__sugerido {
 .metodo-tarjeta .datos-cobro > div {
   grid-template-columns: 5.4rem minmax(0, 1fr);
 }
+
+/* ---------- #38 Productos del stand, Catálogo ↗ y top 3 por stand ---------- */
+.encabezado__acciones {
+  display: flex;
+  align-items: end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+a.boton.boton-catalogo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  white-space: nowrap;
+}
+a.boton.boton-catalogo:hover {
+  border-color: var(--accent);
+}
+.productos-stand__cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+.productos-stand__estrella {
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+.productos-stand .tabla-envoltura {
+  overflow-x: auto;
+}
+.productos-stand__sin td {
+  color: var(--muted);
+}
+.productos-stand .etiqueta {
+  margin-left: 0.4rem;
+}
+.etiqueta--agotado {
+  background: var(--bad-soft, color-mix(in srgb, var(--bad) 14%, transparent));
+  color: var(--bad);
+}
+.etiqueta--pocos {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.barras__nota {
+  grid-column: 1 / -1;
+  margin-top: -0.4rem;
+  padding-left: 2rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
