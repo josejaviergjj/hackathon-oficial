@@ -8,7 +8,7 @@ from app.db.almacen import Almacen
 
 CLAVE_DE_PRUEBA = "1234"
 #: Sube cuando cambian los datos de prueba: un respaldo de otros datos no se restaura encima.
-VERSION_SEMILLA = 2  # 2 = Gurumis, Sugar Bloom, Amazonas Shop y Pescalo (1 = Arepas y Café)
+VERSION_SEMILLA = 3  # 3 = los 10 stands de la feria · 2 = solo los 4 primeros · 1 = Arepas y Café
 
 
 def sembrar(almacen: Almacen) -> None:
@@ -25,6 +25,12 @@ def sembrar(almacen: Almacen) -> None:
             ("st-sugar-bloom", "Sugar Bloom", "sugarbloom", "Galletas decoradas y marquesas"),
             ("st-amazonas", "Amazonas Shop", "amazonas", "Collares y pulseras"),
             ("st-pescalo", "Pescalo", "pescalo", "Muñecos tejidos del mar"),
+            ("st-klia", "Klia Accesorios", "klia", "Accesorios para todos los días"),
+            ("st-dosis", "Dosis.sc", "dosis", "Accesorios con estilo"),
+            ("st-mi-dulce-roros", "Mi Dulce Roros", "dulceroros", "Dulces caseros"),
+            ("st-asian-makeup", "Asian Makeup", "asianmakeup", "Maquillaje y cuidado de la piel asiático"),
+            ("st-ishtaradas", "Ishtaradas", "ishtaradas", "Accesorios hechos a mano"),
+            ("st-videogamers", "Videogamerstachira", "videogamers", "Pósters de videojuegos"),
         ]
         db["usuarios"]["u-admin"] = {"id": "u-admin", "nombre": "Organización de la feria", "usuario": "admin",
                                      "rol": "organizador", "standId": None, "clave": cifrar_clave(CLAVE_DE_PRUEBA)}
@@ -59,6 +65,42 @@ def sembrar(almacen: Almacen) -> None:
             ("p-tiburon", "st-pescalo", "Tiburón tejido", 12.0, 7),
             ("p-estrella", "st-pescalo", "Estrella de mar tejida", 5.0, 18),
             ("p-pulpito", "st-pescalo", "Pulpito mini", 4.0, 25),
+            # Klia Accesorios
+            ("p-zarcillos-resina", "st-klia", "Zarcillos de resina", 5.0, 20),
+            ("p-ganchos", "st-klia", "Ganchos de cabello (par)", 3.0, 30),
+            ("p-pulsera-dije", "st-klia", "Pulsera con dije", 6.0, 15),
+            ("p-anillo", "st-klia", "Anillo ajustable", 4.0, 25),
+            ("p-scrunchie", "st-klia", "Scrunchie de satén", 2.5, 40),
+            # Dosis.sc
+            ("p-lentes", "st-dosis", "Lentes de sol", 10.0, 12),
+            ("p-correa-celular", "st-dosis", "Correa para celular", 6.0, 20),
+            ("p-gorra", "st-dosis", "Gorra bordada", 12.0, 8),
+            ("p-llavero-acrilico", "st-dosis", "Llavero acrílico", 3.0, 30),
+            ("p-cartera-mini", "st-dosis", "Cartera mini", 15.0, 6),
+            # Mi Dulce Roros
+            ("p-brownie", "st-mi-dulce-roros", "Brownie", 2.0, 30),
+            ("p-cupcake", "st-mi-dulce-roros", "Cupcake", 2.5, 24),
+            ("p-quesillo", "st-mi-dulce-roros", "Quesillo (porción)", 3.0, 16),
+            ("p-tortica", "st-mi-dulce-roros", "Tortica de chocolate", 3.0, 20),
+            ("p-dulces-criollos", "st-mi-dulce-roros", "Caja de dulces criollos", 8.0, 10),
+            # Asian Makeup
+            ("p-mascarilla", "st-asian-makeup", "Mascarilla facial coreana", 2.5, 40),
+            ("p-tint", "st-asian-makeup", "Tint de labios", 6.0, 20),
+            ("p-serum", "st-asian-makeup", "Sérum facial", 12.0, 10),
+            ("p-rubor", "st-asian-makeup", "Rubor en crema", 7.0, 15),
+            ("p-parches", "st-asian-makeup", "Parches para ojeras", 4.0, 25),
+            # Ishtaradas
+            ("p-collar-luna", "st-ishtaradas", "Collar con piedra luna", 9.0, 10),
+            ("p-zarcillos-largos", "st-ishtaradas", "Zarcillos largos", 6.0, 18),
+            ("p-tobillera", "st-ishtaradas", "Tobillera", 4.0, 20),
+            ("p-set-anillos", "st-ishtaradas", "Set de anillos (3)", 7.0, 12),
+            ("p-diadema", "st-ishtaradas", "Diadema tejida", 5.0, 14),
+            # Videogamerstachira
+            ("p-poster-a3", "st-videogamers", "Póster A3 de videojuego", 5.0, 30),
+            ("p-poster-a2", "st-videogamers", "Póster A2 de videojuego", 8.0, 15),
+            ("p-set-posters", "st-videogamers", "Set de 3 pósters A4", 6.0, 20),
+            ("p-poster-personalizado", "st-videogamers", "Póster personalizado", 10.0, 10),
+            ("p-stickers", "st-videogamers", "Pack de stickers gamer", 2.0, 50),
         ]:
             db["productos"][pid] = {
                 "id": pid, "standId": stand, "nombre": nombre,
@@ -76,6 +118,14 @@ def sembrar(almacen: Almacen) -> None:
                             3: ("Zelle Amazonas", {"correo": "amazonasshop@ejemplo.com", "titular": "Amazonas Shop"})},
             "st-pescalo": {2: ("Provincial", {"banco": "Provincial (0108)", "telefono": "04140000004", "documento": "V-00000004", "titular": "Pescalo"})},
         }
+        for n, (stand_id, nombre, banco) in enumerate((
+                ("st-klia", "Klia Accesorios", "Banesco (0134)"), ("st-dosis", "Dosis.sc", "Mercantil (0105)"),
+                ("st-mi-dulce-roros", "Mi Dulce Roros", "Venezuela (0102)"), ("st-asian-makeup", "Asian Makeup", "BNC (0191)"),
+                ("st-ishtaradas", "Ishtaradas", "Bancamiga (0172)"), ("st-videogamers", "Videogamerstachira", "Banesco (0134)")), 5):
+            cobro[stand_id] = {2: (banco.split(" (")[0], {"banco": banco, "telefono": f"04140000{n:03d}",
+                                                         "documento": f"V-{n:08d}", "titular": nombre})}
+        cobro["st-asian-makeup"][3] = ("Zelle Asian Makeup", {"correo": "asianmakeup@ejemplo.com", "titular": "Asian Makeup"})
+        cobro["st-videogamers"][4] = ("Binance", {"correo": "videogamerstachira@ejemplo.com", "titular": "Pay ID 000000010"})
         for stand_id, cuentas in cobro.items():
             asegurar_iniciales(db, stand_id)
             for orden, (nombre, datos) in cuentas.items():
@@ -103,6 +153,15 @@ def sembrar(almacen: Almacen) -> None:
         db["catalogos_web"]["st-amazonas"].update({
             "redes": {"instagram": "amazonasshop"}, "diseno": {"tema": "boutique", "color": "#047857"},
             "destacados": ["p-set-amazonas"], "destacadosTitulo": "Para regalar"})
+        for stand_id, tema, color, destacados, titulo in (
+                ("st-klia", "boutique", "#9333EA", ["p-zarcillos-resina", "p-pulsera-dije"], "Lo más pedido"),
+                ("st-dosis", "urbano", "#111827", ["p-lentes", "p-gorra"], "Nuevos"),
+                ("st-mi-dulce-roros", "sabor", "#EA580C", ["p-quesillo", "p-dulces-criollos"], "Recién hechos"),
+                ("st-asian-makeup", "boutique", "#E11D48", ["p-serum", "p-tint"], "Favoritos de la piel"),
+                ("st-ishtaradas", "artesanal", "#7C3AED", ["p-collar-luna"], "Hecho a mano"),
+                ("st-videogamers", "noche", "#2563EB", ["p-poster-a2", "p-poster-personalizado"], "Para tu cuarto gamer")):
+            db["catalogos_web"][stand_id].update({"diseno": {"tema": tema, "color": color},
+                                                  "destacados": destacados, "destacadosTitulo": titulo})
         db["catalogos_web"]["st-pescalo"].update({
             "redes": {"instagram": "pescalo"}, "diseno": {"tema": "feria", "color": "#0369A1"},
             "destacados": ["p-ballena"], "destacadosTitulo": "Del fondo del mar"})
