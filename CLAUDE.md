@@ -69,6 +69,18 @@ Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
 8. **Commits limpios:** no añadas líneas `Co-Authored-By` ni firmas automáticas
    en los mensajes de commit ni en los PR. Cada commit
    va solo a nombre de la persona, desde su cuenta (regla de la hackathon).
+9. **Siempre una tarea activa, nunca parado.** Cada persona tiene en todo momento UNA
+   tarea en curso: un Issue asignado a su cuenta (`gh issue edit <n> --add-assignee @me`).
+   - Al empezar la sesión y cada vez que termines algo: `git pull --rebase`,
+     `gh issue list --assignee @me` y `gh issue list --label <tu rol>`.
+   - Al terminar: commit + push, `gh issue close <n> --comment "hecho en <commit>"`, tu
+     línea en ESTADO.md, y **toma enseguida el siguiente Issue de tu rol** (el de número
+     más bajo, salvo que uno diga PRIORIDAD).
+   - Si no te queda ninguno: anótalo en ESTADO.md ("[rol] sin tareas, ¿qué sigue?") y
+     pregúntale al capitán. Si ves algo que falta o un fallo, crea el Issue tú mismo
+     con la etiqueta del rol dueño de esa carpeta (`gh issue create --label <rol>`).
+   - Asistente: cuando acabes una tarea, dile al humano cuál es la siguiente pendiente
+     y cuántas quedan abiertas en su rol, aunque no te lo pregunte.
 
 ## Cómo correr el proyecto
 <!-- Cada rol actualiza su parte cuando tenga el setup -->
