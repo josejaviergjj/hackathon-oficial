@@ -26,3 +26,4 @@ Una línea por avance, al final del archivo. Formato:
 - [12:21] [back] Backend en Python publicado en la MISMA URL: https://hackathon-backend-ln8b.onrender.com/api (probado: login, config, tasa BCV, catálogo público). Diego: ya puedes quitar los datos falsos.
 - [12:26] [back] contrato: catálogo web personalizable por stand (temas, color, letra, esquinas, destacados, ocultos, lista de precios, WhatsApp). Ver Issue nuevo para el front.
 - [12:26] [front] #7 listo: inventario (crear/editar precio y stock/borrar + listas de precios), tasa (manual o automática BCV), stands (ver/crear) y reportes del día por stand y general con efectivo en caja, vuelto y alertas de pago móvil repetido.
+- [12:32] [back] contrato: caja (apertura/cierre), stock bajo, anular venta y pedidos desde el QR. Issues nuevos para Diego y Charlin.

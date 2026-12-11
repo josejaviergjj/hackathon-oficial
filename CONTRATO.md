@@ -72,7 +72,8 @@ type Moneda = "USD" | "BS";
 interface Usuario { id: string; nombre: string; usuario: string; rol: Rol; standId: string | null }
 interface Stand { id: string; nombre: string; emprendedor: string }
 interface Producto { id: string; standId: string; nombre: string; precioUsd: number; stock: number; emoji: string;
-  precios: Record<string, number> }                       // {listaId: precio USD}
+  precios: Record<string, number>;                         // {listaId: precio USD}
+  stockMinimo: number }                                    // aviso de stock bajo si stock <= stockMinimo (por defecto 3)                       // {listaId: precio USD}
 interface ListaPrecios { id: string; nombre: string; base: boolean; standId?: string } // la base tiene id "base"
 interface Tasa { bsPorUsd: number; actualizadaEn: string; modo: "automatica" | "manual"; fuente: string }
 
@@ -91,6 +92,7 @@ interface VentaNueva {
   pagos: Pago[];
   vuelto: ParteVuelto[]; // [] si no hay vuelto
   sinConexion: boolean;  // true si se hizo sin internet
+  pedidoId?: string;     // si se cobra un pedido hecho desde el QR
 }
 
 interface Venta extends Omit<VentaNueva, "items"> {
@@ -100,6 +102,7 @@ interface Venta extends Omit<VentaNueva, "items"> {
   vendedorId: string;
   recibidaEn: string;    // hora del servidor
   alertas: string[];     // p. ej. ["PAGO_MOVIL_REPETIDO"]
+  anulada: null | { en: string; por: string; motivo: string };
 }
 ```
 
@@ -284,3 +287,71 @@ Destacados primero, agotados al final (o fuera si `mostrarAgotados` es false), o
 404 `CATALOGO_NO_PUBLICADO` si el stand lo apagó. Si `pedidosPorWhatsapp`, el carrito del comprador
 abre `https://wa.me/<whatsapp>?text=<pedido>`.
 El QR del stand apunta a `https://hackathon-oficial.vercel.app/c/<standId>`.
+
+## Funciones nuevas (tarde)
+
+Las cuatro necesitan internet (no van a la cola sin conexión): si no hay red, el
+botón se muestra deshabilitado con "Necesita internet".
+
+### Caja: apertura y cierre
+
+```ts
+interface SesionCaja {
+  id: string; standId: string;
+  abiertaEn: string; abiertaPor: string;
+  fondo: { USD: number; BS: number };          // efectivo con el que se abrió (para dar vuelto)
+  esperado: { USD: number; BS: number };       // fondo + efectivo cobrado − vuelto dado (al momento)
+  cantidadVentas: number;
+  cerradaEn: string | null;
+  contado: { USD: number; BS: number } | null; // lo que contó al cerrar
+  diferencia: { USD: number; BS: number } | null; // contado − esperado (negativo = falta dinero)
+  nota: string | null;
+}
+```
+Vender NO exige caja abierta (para no trabar el modo sin internet). Las ventas
+cuentan en la sesión si su `hechaEn` está entre `abiertaEn` y `cerradaEn`.
+
+- `GET /api/stands/:standId/caja` 🔒 → `{ "abierta": SesionCaja | null, "cerradas": SesionCaja[] }` (cerradas de hoy)
+- `POST /api/stands/:standId/caja/abrir` 🔒 Body `{ "fondo": { "USD": 5, "BS": 2000 } }` → 201 `SesionCaja` · 409 `CAJA_YA_ABIERTA`
+- `POST /api/stands/:standId/caja/cerrar` 🔒 Body `{ "contado": { "USD": 12, "BS": 3500 }, "nota": "…" }` → 200 `SesionCaja` (con `diferencia`) · 409 `CAJA_CERRADA`
+- El reporte del stand añade `"caja": SesionCaja | null` (la abierta, o la última cerrada de ese día).
+
+### Stock bajo
+
+- `Producto.stockMinimo` (se puede mandar en POST/PATCH de productos; por defecto 3).
+- Los reportes (por stand y general) añaden `"stockBajo": [ { "productoId", "standId", "nombre", "stock", "stockMinimo" } ]`.
+- En la caja y el inventario: etiqueta "Quedan 2" en naranja si `stock <= stockMinimo`, "Agotado" si 0.
+
+### Anular una venta
+
+- `POST /api/ventas/:id/anular` 🔒 (dueño del stand u organizador) Body `{ "motivo": "Se equivocó de producto" }`
+  → 200 `Venta` con `anulada` lleno. **Devuelve el stock.** Si ya estaba anulada, 200 igual (no repone dos veces).
+- Las anuladas siguen en `GET /ventas` (con `anulada`) pero NO suman en los reportes.
+  Los reportes añaden `"ventasAnuladas": n`.
+
+### Pedidos desde el catálogo del QR
+
+El comprador arma su pedido en `/c/<standId>`, le llega a la caja del stand y el
+vendedor lo cobra como una venta normal.
+
+```ts
+type EstadoPedido = "pendiente" | "aceptado" | "listo" | "cobrado" | "cancelado";
+interface Pedido {
+  id: string; numero: string;            // número corto para llamar al cliente, p. ej. "A-007"
+  standId: string; estado: EstadoPedido;
+  cliente: { nombre: string; telefono: string | null };
+  nota: string | null;
+  lineas: LineaVenta[];                  // precios del momento del pedido (informativos)
+  totalUsd: number; totalBs: number;
+  creadoEn: string; actualizadoEn: string;
+  ventaId: string | null;                // al cobrarlo
+}
+```
+- `POST /api/publico/stands/:standId/pedidos` (sin login)
+  Body `{ "cliente": { "nombre": "Ana", "telefono": "04141234567" }, "items": [ { "productoId": "p-reina", "cantidad": 2 } ], "nota": "sin cebolla" }`
+  → 201 `Pedido` · 409 `SIN_STOCK` · 404 `CATALOGO_NO_PUBLICADO`
+- `GET /api/publico/pedidos/:id` (sin login) → `Pedido` (el comprador ve su número y estado; refrescar cada 5-10 s)
+- `GET /api/stands/:standId/pedidos?estado=pendiente` 🔒 → `Pedido[]` (más antiguos primero; la caja refresca cada 10 s y muestra "Pedidos (n)")
+- `PATCH /api/pedidos/:id` 🔒 Body `{ "estado": "aceptado" | "listo" | "cancelado" }` → 200 `Pedido` · 409 `PEDIDO_CERRADO` si ya está cobrado o cancelado
+- **Cobrar:** la caja carga las líneas del pedido en el carrito y hace el `POST /ventas` normal con
+  `pedidoId`. El backend lo pasa a `cobrado` y guarda `ventaId`. El precio que vale es el de la caja al cobrar.
