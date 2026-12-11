@@ -790,7 +790,23 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     const pedido = db.pedidos.find((p) => p.id === partes[1])
     if (!pedido?.pagoReportado) throw new Fallo(404, 'NO_ENCONTRADO', 'Ese pedido no tiene pago reportado.')
     puedeVerStand(u, pedido.standId)
-    Object.assign(pedido.pagoReportado, { estado: cuerpo.estado, motivo: cuerpo.motivo ?? null })
+    const pr = pedido.pagoReportado
+    Object.assign(pr, { estado: cuerpo.estado, motivo: cuerpo.motivo ?? null, errorAlCobrar: null })
+    // Como el backend: si el pago cubre el pedido, se cobra solo (venta, stock y recibo).
+    if (cuerpo.estado === 'verificado' && cuerpo.cobrar !== false && pr.faltaUsd <= 0.009 && pedido.estado !== 'cobrado') {
+      try {
+        const { venta } = registrarVenta(db, u, {
+          id: crypto.randomUUID(), standId: pedido.standId, hechaEn: ahoraVenezuela(), tasa: db.tasa.bsPorUsd,
+          items: pedido.lineas.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad })),
+          pagos: [{ metodo: pr.metodo, moneda: pr.moneda, monto: pr.monto, referencia: pr.referencia }],
+          vuelto: [], sinConexion: false, pedidoId: pedido.id,
+        }, false)
+        Object.assign(pedido, { estado: 'cobrado', ventaId: venta.id, pagadoPorInternet: true })
+        pr.ventaId = venta.id
+      } catch (e) {
+        pr.errorAlCobrar = (e as Fallo).message
+      }
+    }
     return ok(pedido)
   }
   if (es('POST', '/dispositivos/latido')) {
@@ -1010,7 +1026,17 @@ export async function responderFalso(
       totalUsd: total, totalBs: r2(total * db.tasa.bsPorUsd), creadoEn: ahoraVenezuela(), actualizadoEn: ahoraVenezuela(), ventaId: null,
       pagoReportado: { metodo: 'pago_movil', nombre: 'Pago móvil', moneda: 'BS', monto: r2(total * db.tasa.bsPorUsd), montoUsd: total, faltaUsd: 0,
         referencia: '004512', banco: 'Mercantil', captura: null, en: ahoraVenezuela(), estado: 'por_verificar', motivo: null },
+      intentosRepetidos: [{ referencia: '55120034', en: ahoraVenezuela() }],
     })
+    const galletas = db.productos.find((p) => p.id === 'p-galletas-6')
+    if (galletas)
+      db.pedidos.push({
+        id: 'ped-simple', numero: 'S-010', standId: galletas.standId, estado: 'pendiente',
+        cliente: { nombre: 'Prueba', telefono: '04145550000' }, nota: 'Sin chispas, por favor',
+        lineas: [{ productoId: galletas.id, nombre: galletas.nombre, cantidad: 1, precioUsd: galletas.precioUsd, subtotalUsd: galletas.precioUsd }] as never,
+        totalUsd: galletas.precioUsd, totalBs: r2(galletas.precioUsd * db.tasa.bsPorUsd), creadoEn: ahoraVenezuela(), actualizadoEn: ahoraVenezuela(),
+        ventaId: null, pagoReportado: null,
+      })
   }
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
