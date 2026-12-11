@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { cambiarEstadoPedido, getPedidos, mensajeDeError, revisarPagoPedido } from '../api'
+import { ApiError, cambiarEstadoPedido, getPedidos, mensajeDeError, revisarPagoPedido } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { bs, r2, usd } from '../formato'
 import { enMoneda } from '../monedas'
@@ -151,6 +151,7 @@ export function DetallePedido({
   onCobrarEnCaja,
   onCobradoSolo,
   onCambio,
+  onYaNoExiste,
 }: {
   pedido: Pedido
   standNombre: string
@@ -161,6 +162,8 @@ export function DetallePedido({
   /** El pago verificado cobró el pedido solo: la caja muestra la celebración y el recibo. */
   onCobradoSolo: (p: Pedido) => Promise<void> | void
   onCambio: () => void
+  /** El servidor ya no tiene el pedido (404, p. ej. se reinició): la caja lo quita de la tira. */
+  onYaNoExiste: (p: Pedido) => void
 }) {
   const { enLinea } = useRed()
   const [ocupado, setOcupado] = useState(false)
@@ -177,6 +180,7 @@ export function DetallePedido({
     try {
       await f()
     } catch (e) {
+      if (e instanceof ApiError && e.codigo === 'NO_ENCONTRADO') return onYaNoExiste(p)
       setError(mensajeDeError(e))
     } finally {
       setOcupado(false)

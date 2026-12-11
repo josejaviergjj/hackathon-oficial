@@ -245,6 +245,12 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
             onCobrarEnCaja={cobrarPedido}
             onCobradoSolo={pedidoCobradoSolo}
             onCambio={recargarPedidos}
+            onYaNoExiste={(p) => {
+              setAbiertoId(null)
+              if (pedido?.id === p.id) setPedido(null)
+              setAviso({ tipo: 'aviso', texto: `Ese pedido (${p.numero}) ya no existe en el servidor: se quitó de la lista. Si el cliente sigue ahí, cóbrale en la caja.` })
+              recargarPedidos()
+            }}
           />
         ) : (
         <>
