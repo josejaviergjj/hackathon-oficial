@@ -35,6 +35,39 @@ def _respuesta(estado: int, mensaje: str, codigo: str) -> JSONResponse:
     return JSONResponse(status_code=estado, content={"error": mensaje, "codigo": codigo})
 
 
+#: Nombres legibles de los campos que más ve el comprador o el cajero.
+_CAMPOS = {"referencia": "La referencia", "monto": "El monto", "nombre": "El nombre", "telefono": "El teléfono",
+           "cantidad": "La cantidad", "clave": "La clave", "usuario": "El usuario", "banco": "El banco",
+           "captura": "La captura", "nota": "La nota", "precioUsd": "El precio", "stock": "El stock"}
+
+
+def mensaje_de_validacion(error: dict) -> str:
+    """Un error de validación en español y con el campo en palabras: «La referencia debe tener al menos 4 caracteres.»"""
+    loc = [str(p) for p in error.get("loc", []) if p != "body"]
+    clave = next((p for p in reversed(loc) if not p.isdigit()), "")
+    campo = _CAMPOS.get(clave, f"El campo «{clave}»" if clave else "Un dato")
+    tipo, ctx = error.get("type", ""), error.get("ctx") or {}
+    if tipo == "string_too_short":
+        n = ctx.get("min_length")
+        return f"{campo} debe tener al menos {n} caracteres." if n != 1 else f"{campo} no puede estar vacío."
+    if tipo == "string_too_long":
+        return f"{campo} puede tener como máximo {ctx.get('max_length')} caracteres."
+    if tipo == "missing":
+        return f"Falta {campo[0].lower() + campo[1:]}."
+    if tipo in ("greater_than", "greater_than_equal"):
+        limite = ctx.get("gt", ctx.get("ge"))
+        return f"{campo} debe ser mayor que {limite}." if tipo == "greater_than" else f"{campo} debe ser al menos {limite}."
+    if tipo in ("less_than", "less_than_equal"):
+        return f"{campo} es demasiado grande."
+    if tipo.startswith(("float", "int", "decimal")):
+        return f"{campo} debe ser un número."
+    if tipo == "string_pattern_mismatch":
+        return f"{campo} tiene un formato que no se reconoce."
+    if tipo in ("literal_error", "enum"):
+        return f"{campo} no es una opción válida."
+    return f"{campo} no es válido."
+
+
 def registrar_manejadores(app: FastAPI) -> None:
     @app.exception_handler(ErrorDeNegocio)
     async def _negocio(_: Request, exc: ErrorDeNegocio):
@@ -43,9 +76,7 @@ def registrar_manejadores(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validacion(_: Request, exc: RequestValidationError):
         primero = exc.errors()[0] if exc.errors() else {}
-        campo = ".".join(str(p) for p in primero.get("loc", []) if p != "body")
-        detalle = primero.get("msg", "dato inválido")
-        return _respuesta(400, f"Dato inválido en '{campo}': {detalle}", "DATOS_INVALIDOS")
+        return _respuesta(400, mensaje_de_validacion(primero), "DATOS_INVALIDOS")
 
     @app.exception_handler(HTTPException)
     async def _http(_: Request, exc: HTTPException):

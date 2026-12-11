@@ -25,7 +25,7 @@ from datetime import datetime
 
 from app.core.config import ZONA
 from app.core.deps import Usuario
-from app.core.errores import ErrorDeNegocio
+from app.core.errores import mensaje_de_validacion, ErrorDeNegocio
 from app.db.almacen import almacen
 from pydantic import ValidationError
 
@@ -46,7 +46,7 @@ def sincronizar(usuario: Usuario, lote: list[dict], dispositivo_id: str | None =
             campo = ".".join(str(p) for p in error.errors()[0]["loc"])
             venta_id = str(crudo.get("id") or "") if isinstance(crudo, dict) else ""
             resultados.append({"id": venta_id, "estado": "rechazada", "codigo": "DATOS_INVALIDOS",
-                               "error": f"Dato inválido en '{campo}': {error.errors()[0]['msg']}"})
+                               "error": mensaje_de_validacion(error.errors()[0])})
             stand = crudo.get("standId") if isinstance(crudo, dict) else None
             if venta_id and isinstance(stand, str) and (usuario["rol"] == "organizador" or stand == usuario.get("standId")):
                 _anotar_rechazada(usuario, {**crudo, "id": venta_id, "standId": stand},
