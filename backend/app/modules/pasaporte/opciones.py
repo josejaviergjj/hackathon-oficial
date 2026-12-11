@@ -1,8 +1,8 @@
 """
-Opciones de la tarjeta de sellos: estilos de fábrica y lo que se puede elegir.
+Opciones del pasaporte de la feria: estilos de fábrica y lo que se puede elegir.
 
 Cada estilo trae sus colores; después el emprendedor cambia lo que quiera.
-El frontend lee todo de `GET /fidelidad/opciones`: si mañana hace falta otro
+El frontend lee todo de `GET /pasaporte/opciones`: si mañana hace falta otro
 estilo u otro ícono, se añade aquí y aparece solo en el panel.
 """
 
@@ -12,6 +12,7 @@ FORMAS = ("circulo", "cuadrado", "redondeado")
 TAMANOS = ("pequena", "mediana", "grande")
 TIPOS_RECOMPENSA = ("descuento_porcentaje", "descuento_monto", "producto", "personalizada")
 AL_TERMINAR = ("repetir_ultimo", "reiniciar", "terminar")
+SELLOS_POR = ("stand", "compra")
 
 MAX_NIVELES = 10
 MAX_SELLOS = 30
@@ -44,5 +45,5 @@ def estilo(id_estilo: str) -> dict | None:
 
 def opciones() -> dict:
     return {"estilos": ESTILOS, "iconos": ICONOS, "sellosVacios": SELLOS_VACIOS, "formas": FORMAS,
-            "tamanos": TAMANOS, "tiposRecompensa": TIPOS_RECOMPENSA, "alTerminar": AL_TERMINAR,
+            "tamanos": TAMANOS, "tiposRecompensa": TIPOS_RECOMPENSA, "alTerminar": AL_TERMINAR, "sellosPor": SELLOS_POR,
             "maxNiveles": MAX_NIVELES, "maxSellos": MAX_SELLOS}

@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.fidelidad.opciones import MAX_EN_EL_CAMINO, MAX_NIVELES, MAX_SELLOS
+from app.modules.pasaporte.opciones import MAX_EN_EL_CAMINO, MAX_NIVELES, MAX_SELLOS
 
 COLOR = r"^#[0-9a-fA-F]{6}$"
 
@@ -94,10 +94,10 @@ class DisenoTarjeta(BaseModel):
 class Reglas(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    sellosPor: Literal["compra", "monto"] = "compra"
-    montoPorSello: float = Field(default=5, gt=0, le=100000)
+    # "stand": un sello por cada stand distinto en cada nivel (lo normal en la feria).
+    # "compra": un sello por compra, aunque sea en el mismo stand.
+    sellosPor: Literal["stand", "compra"] = "stand"
     compraMinima: float = Field(default=0, ge=0, le=100000)
-    maximoPorDia: int | None = Field(default=None, ge=1, le=50)
 
 
 class ProgramaIn(BaseModel):
