@@ -153,7 +153,7 @@ def cargar(reiniciar: bool = True) -> dict:
         for cuenta in cuentas.listar(usuario, stand)["cuentas"]:
             if cuenta["esEfectivo"] and cuenta["moneda"] in fondos[stand]:
                 cuentas.editar(usuario, cuenta["id"], {"saldoInicial": fondos[stand][cuenta["moneda"]]})
-            if cuenta["metodos"] == ["pago_movil"]:
+            if "pago_movil" in cuenta["metodos"]:
                 nombre, banco, telefono, cedula, titular = pago_movil[stand]
                 cuentas.editar(usuario, cuenta["id"], {"nombre": nombre, "datosCobro": {
                     "banco": banco, "telefono": telefono, "documento": cedula, "titular": titular}})
