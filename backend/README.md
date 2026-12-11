@@ -29,7 +29,12 @@ Se guardan en `backend/datos.json` (no se sube a git). Para empezar de cero,
 borrar ese archivo y reiniciar: se recrean los datos de prueba.
 
 ## Deploy en Render
-- Root Directory: `backend` · Runtime: Python 3
-- Build: `pip install -r requirements.txt`
-- Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Variables: `PYTHON_VERSION=3.12.8`, `CORS_ORIGIN=*`, `SECRETO=<algo largo>`
+Publicado en https://hackathon-backend-ln8b.onrender.com/api (se publica solo con cada push a main).
+El servicio se creó como Node y Render no deja cambiarle el lenguaje, pero su
+máquina trae Python, así que se usa así:
+- Root Directory: `backend`
+- Build: `python3 -m pip install -r requirements.txt -t .deps`
+- Start: `PYTHONPATH=.deps python3 -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- Variables: `CORS_ORIGIN=*`, `SECRETO=<algo largo>`
+- Plan Free: se duerme a los ~15 min y al despertar vuelve a los datos de prueba.
+  Abrir `/api/health` antes de la demo.
