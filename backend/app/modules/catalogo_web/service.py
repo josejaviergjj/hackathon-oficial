@@ -115,8 +115,12 @@ def pagina_publica(stand_id: str) -> dict:
             "precioUsd": precio, "precioBs": a_bs(precio, tasa),
             "disponible": p["stock"] > 0, "destacado": p["id"] in config["destacados"],
         })
+    from app.modules.cuentas.service import datos_de_pago  # aquí para no importar en círculo
+    with almacen.leer() as db:
+        para_pagar = datos_de_pago(db, stand_id)
     privados = ("ocultos", "descripciones", "destacados", "publicado")
     return {
+        "datosDePago": para_pagar,
         "stand": {"id": stand["id"], "nombre": stand["nombre"]},
         "tasa": tasa,
         "personalizacion": {k: v for k, v in config.items() if k not in privados},
