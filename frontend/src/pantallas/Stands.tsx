@@ -6,7 +6,7 @@ import { TarjetaDemo } from './Respaldo'
 import { urlCatalogo } from '../catalogo/api'
 
 /** Organizador: ver y crear stands (cada stand trae su usuario emprendedor). */
-export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => void }) {
+export function Stands({ onVerReporte, onEntrarComo }: { onVerReporte: (standId: string) => void; onEntrarComo?: (standId: string) => void }) {
   const { enLinea } = useRed()
   const [stands, setStands] = useState<Stand[]>([])
   const [nombre, setNombre] = useState('')
@@ -95,6 +95,11 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
             </div>
             <div className="acciones">
               <button onClick={() => onVerReporte(s.id)}>Reporte del día</button>
+              {onEntrarComo && (
+                <button className="boton-entrar-como" disabled={!enLinea} title={`Entrar a la caja de ${s.nombre} como si fueras su dueño`} onClick={() => onEntrarComo(s.id)}>
+                  Entrar como {s.nombre} <span aria-hidden="true">→</span>
+                </button>
+              )}
               <a className="boton boton-catalogo" href={urlCatalogo(s.id)} target="_blank" rel="noreferrer">Catálogo ↗</a>
               <button className="peligro" disabled={!enLinea} onClick={() => borrar(s)}>Borrar</button>
             </div>

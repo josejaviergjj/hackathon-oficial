@@ -3479,3 +3479,32 @@ a.boton.boton-catalogo:hover {
   white-space: nowrap;
   text-align: left;
 }
+
+/* Organizador dentro de la caja de un stand */
+.boton-entrar-como {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+  font-weight: 600;
+}
+.boton-entrar-como span {
+  margin-left: 0.25rem;
+}
+.aviso-como {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radio);
+  background: var(--lateral);
+  color: #fff;
+}
+.aviso-como button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}

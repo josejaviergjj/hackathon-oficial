@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, getConfig, getStand, getTasa, getYo, setToken } from './api'
+import { ApiError, getConfig, getStand, getTasa, getYo, setToken, entrarComoStand } from './api'
 import { borrar, CLAVES, guardar, leer } from './almacenLocal'
 import { bs } from './formato'
 import { MiCatalogo } from './catalogo'
@@ -113,6 +113,7 @@ function App() {
 
   const salir = useCallback(() => {
     borrar(CLAVES.sesion)
+    borrar(CLAVES.sesionOrganizador)
     setToken(null)
     setSesion(null)
     setVista(null)
@@ -157,6 +158,25 @@ function App() {
     guardar(CLAVES.sesion, s)
     setToken(s.token)
     setSesion(s)
+  }
+
+  /** Organizador → caja de un stand (guarda su propia sesión para volver). */
+  async function entrarComo(standId: string) {
+    try {
+      const s = await entrarComoStand(standId)
+      if (sesion) guardar(CLAVES.sesionOrganizador, sesion)
+      guardar(CLAVES.sesion, s)
+      window.location.reload()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'No se pudo entrar a ese stand.')
+    }
+  }
+  const sesionOrganizador = leer<Sesion | null>(CLAVES.sesionOrganizador, null)
+  function volverAlOrganizador() {
+    if (!sesionOrganizador) return
+    guardar(CLAVES.sesion, sesionOrganizador)
+    borrar(CLAVES.sesionOrganizador)
+    window.location.reload()
   }
 
   if (!sesion) return <Login onEntrar={entrar} />
@@ -242,6 +262,12 @@ function App() {
         </header>
 
       <main className="contenido">
+        {sesionOrganizador && usuario.rol === 'emprendedor' && (
+          <div className="aviso-como" role="status">
+            <span>Estás en la caja de <b>{standNombre}</b> como organizador.</span>
+            <button onClick={volverAlOrganizador}>← Volver al panel del organizador</button>
+          </div>
+        )}
         {usuario.standId && <AvisoRechazadas standId={usuario.standId} />}
         {usuario.rol === 'organizador' && <AvisoReinicio />}
         {!config && <p className="muted">Cargando configuración…</p>}
@@ -269,7 +295,7 @@ function App() {
             )}
             {actual === 'sync' && <PanelSincronizacion />}
             {actual === 'pasaporte' && <PanelPasaporte />}
-            {actual === 'stands' && <Stands onVerReporte={setStandVisto} />}
+            {actual === 'stands' && <Stands onVerReporte={setStandVisto} onEntrarComo={entrarComo} />}
             {actual === 'cuentas' && (usuario.standId ? <Cuentas standId={usuario.standId} config={config} /> : <CuentasFeria config={config} />)}
             {actual === 'monedas' && <Monedas standId={usuario.standId} onCambio={refrescar} />}
             {actual === 'general' && <ReporteGeneralVista config={config} onVerStand={setStandVisto} />}

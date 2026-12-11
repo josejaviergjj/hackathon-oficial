@@ -3,6 +3,8 @@
 
 export const CLAVES = {
   sesion: 'caja.sesion',
+  /** Sesión del organizador guardada mientras entra a la caja de un stand. */
+  sesionOrganizador: 'caja.sesionOrganizador',
   config: 'caja.config',
   tasa: 'caja.tasa',
   productos: (standId: string) => `caja.productos.${standId}`,

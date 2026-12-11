@@ -152,6 +152,8 @@ export const getConfig = (standId?: string | null) =>
 
 export const login = (usuario: string, clave: string) =>
   request<Sesion>('POST', '/auth/login', { usuario, clave })
+/** Organizador: entra a la caja de un stand como si fuera su dueño. */
+export const entrarComoStand = (standId: string) => request<Sesion>('POST', `/auth/como/${encodeURIComponent(standId)}`)
 export const getYo = () => request<Usuario>('GET', '/auth/yo')
 
 export const getTasa = () => request<Tasa>('GET', '/tasa')
