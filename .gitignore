@@ -10,3 +10,5 @@ build/
 __pycache__/
 .venv/
 .vercel/
+backend/datos.json
+backend/datos.json.tmp
