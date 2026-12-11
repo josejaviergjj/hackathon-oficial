@@ -3159,3 +3159,27 @@ button.peligro--suave {
   .hoja-fondo,
   .carrito.carrito--pedido { animation: none; }
 }
+
+/* Pasaporte a la vista en la pantalla de cobro */
+.pasaporte-caja--fijo {
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background:
+    radial-gradient(180px 90px at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    var(--surface);
+  box-shadow: 0 8px 20px -14px rgb(194 65 12 / 45%);
+}
+.pasaporte-caja--fijo .pasaporte-caja__titulo strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.pasaporte-caja--fijo .pasaporte-caja__titulo strong .icono {
+  color: var(--accent);
+}
+.pasaporte-caja--fijo > p {
+  margin: 0;
+}
+.detalle-pedido__nota-pasaporte {
+  margin: 0;
+  text-align: center;
+}

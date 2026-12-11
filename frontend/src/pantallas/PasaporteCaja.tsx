@@ -20,12 +20,14 @@ interface Props {
   errorDescuento: string | null
   onTarjeta: (t: TarjetaVenta | null) => void
   onPremio: (p: PremioConsultado | null) => void
+  /** En la pantalla de cobro: siempre desplegado, para que no se olvide el sello. */
+  fijo?: boolean
 }
 
 const textoError = (e: unknown) => (e instanceof ApiError ? mensajeErrorVenta(e.codigo, e.message) : mensajeDeError(e))
 
 /** En el carrito: poner el sello del pasaporte de la feria y canjear un premio. */
-export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDescuento, onTarjeta, onPremio }: Props) {
+export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDescuento, onTarjeta, onPremio, fijo }: Props) {
   const [abierto, setAbierto] = useState(false)
   const [codigo, setCodigo] = useState('')
   const [codigoPremio, setCodigoPremio] = useState('')
@@ -68,7 +70,7 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
     }
   }
 
-  if (!abierto && !tarjeta && !premio)
+  if (!fijo && !abierto && !tarjeta && !premio)
     return (
       <button className="pasaporte-abrir" onClick={() => setAbierto(true)}>
         <Icono nombre="pasaporte" tam={16} /> Pasaporte de la feria
@@ -77,14 +79,17 @@ export function PasaporteCaja({ enLinea, tarjeta, premio, descuentoUsd, errorDes
 
   const p = tarjeta?.pasaporte
   return (
-    <div className="pasaporte-caja">
+    <div className={`pasaporte-caja ${fijo ? 'pasaporte-caja--fijo' : ''}`}>
       <div className="pasaporte-caja__titulo">
-        <strong>Pasaporte de la feria</strong>
-        {!tarjeta && !premio && (
+        <strong>
+          <Icono nombre="pasaporte" tam={16} /> Pasaporte de la feria{fijo && !tarjeta && <span className="muted pequeno"> · opcional</span>}
+        </strong>
+        {!fijo && !tarjeta && !premio && (
           <button aria-label="Cerrar pasaporte" onClick={() => setAbierto(false)}><Icono nombre="cerrar" tam={16} /></button>
         )}
       </div>
 
+      {fijo && !tarjeta && <p className="pequeno muted">Pídele al cliente su código PF-… para ponerle el sello de este stand.</p>}
       {tarjeta ? (
         <div className="pasaporte-caja__elegido">
           <span>

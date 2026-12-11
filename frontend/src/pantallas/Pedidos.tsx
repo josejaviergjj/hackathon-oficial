@@ -319,6 +319,7 @@ export function DetallePedido({
               {ocupado ? 'Verificando…' : `Verificar y cobrar ${usd(p.totalUsd)}`}
             </button>
             <button className="peligro" disabled={!enLinea || ocupado} onClick={rechazar}>Rechazar pago</button>
+            <p className="pequeno muted detalle-pedido__nota-pasaporte">¿Trae pasaporte de la feria? Usa «Cobrar en caja» para ponerle el sello.</p>
           </>
         )}
         <button className={r?.estado === 'por_verificar' ? '' : 'primario grande'} disabled={ocupado} onClick={() => onCobrarEnCaja(p)}>

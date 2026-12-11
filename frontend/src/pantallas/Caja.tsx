@@ -352,7 +352,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
           )
         })}
 
-        {items.length > 0 && (
+        {items.length > 0 && !ventaId && (
           <PasaporteCaja
             enLinea={enLinea}
             tarjeta={tarjeta}
@@ -383,6 +383,18 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         {!tasa && <p className="error">No hay tasa del día guardada.</p>}
 
         {ventaId && tasa && config ? (
+          <>
+          {/* Al cobrar (también un pedido del QR) el pasaporte está a la vista, encima de los pagos. */}
+          <PasaporteCaja
+            fijo
+            enLinea={enLinea}
+            tarjeta={tarjeta}
+            premio={premio}
+            descuentoUsd={descuento.usd}
+            errorDescuento={descuento.error}
+            onTarjeta={setTarjeta}
+            onPremio={setPremio}
+          />
           <Cobro
             totalUsd={total}
             tasa={tasa.bsPorUsd}
@@ -395,6 +407,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
                 : null
             }
           />
+          </>
         ) : (
           <button
             className="primario grande"
