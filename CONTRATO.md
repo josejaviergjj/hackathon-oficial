@@ -740,3 +740,6 @@ con `porUsd` 1), `paypal` (USD, inactivo), `cashea` (USD, inactivo). Campos nuev
 Mismo monto + mismo banco + mismo método en otro pedido hace < 10 min (con otra referencia): se ACEPTA, pero queda en
 `intentosRepetidos` con `motivo: "parecido"` y `parecidoA` (número del otro pedido) → alerta en el reporte.
 Errores de datos (400 `DATOS_INVALIDOS`) ahora vienen en español: "La referencia debe tener al menos 4 caracteres."
+
+### Entrar como un stand (organizador)
+`POST /auth/como/{standId}` (solo organizador) → `{ token, usuario }` del dueño del stand, igual que `/auth/login`. 403 si no es organizador, 404 si el stand no existe.
