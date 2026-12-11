@@ -29,7 +29,7 @@ class VentaNueva(BaseModel):
     tasa: float = Field(gt=0, description="Tasa con la que se cobró")
     listaId: str | None = "base"
     items: list[ItemVenta] = Field(min_length=1)
-    pagos: list[Pago] = Field(min_length=1)
+    pagos: list[Pago] = Field(default_factory=list, description="Vacío solo si el total es 0 (premio que cubre todo)")
     vuelto: list[ParteVuelto] = Field(default_factory=list, max_length=3)
     sinConexion: bool = False
     pedidoId: str | None = Field(default=None, description="Pedido del QR que se está cobrando")

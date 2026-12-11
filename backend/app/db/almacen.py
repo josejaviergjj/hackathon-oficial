@@ -63,10 +63,10 @@ class Almacen:
             respaldo = copy.deepcopy(self.datos)
             try:
                 yield self.datos
+                self.guardar()  # si no se pudo guardar en disco, tampoco queda en memoria
             except BaseException:
                 self.datos = respaldo
                 raise
-            self.guardar()
 
 
 almacen = Almacen(ARCHIVO_DATOS)

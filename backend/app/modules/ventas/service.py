@@ -107,14 +107,19 @@ def _validar_pagos(pagos: list[dict]) -> None:
             pago["referencia"] = referencia
 
 
+def _cobrado(tasa: float, pagos: list[dict], vuelto: list[dict]) -> float:
+    """Lo que de verdad entró: pagos − vuelto, en $."""
+    return (sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos)
+            - sum(a_usd(v["monto"], v["moneda"], tasa) for v in vuelto))
+
+
 def _cuadrar(total_usd: float, tasa: float, pagos: list[dict], vuelto: list[dict]) -> None:
-    pagado = sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos)
     en_efectivo = sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos if buscar_metodo(p["metodo"])["daVuelto"])
     devuelto = sum(a_usd(v["monto"], v["moneda"], tasa) for v in vuelto)
 
     if devuelto > en_efectivo + TOLERANCIA:
         raise ErrorDeNegocio("Solo el efectivo da vuelto: el vuelto pasa de lo pagado en efectivo.", "VUELTO_INVALIDO")
-    diferencia = pagado - devuelto - total_usd
+    diferencia = r2(_cobrado(tasa, pagos, vuelto) - total_usd)  # r2: que 0,01 exacto entre en la tolerancia
     if diferencia < -TOLERANCIA:
         falta = -diferencia
         raise ErrorDeNegocio(f"Falta por cobrar {falta:.2f} $ ({a_bs(falta, tasa):.2f} Bs).", "PAGO_NO_CUADRA")
@@ -149,7 +154,16 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
         subtotal_usd = r2(sum(l["subtotalUsd"] for l in lineas))
         descuento_usd = r2(pasaporte.descuento_de(premio, lineas, subtotal_usd))
         total_usd = r2(subtotal_usd - descuento_usd)
-        _cuadrar(total_usd, tasa, datos["pagos"], datos["vuelto"])
+        try:
+            _cuadrar(total_usd, tasa, datos["pagos"], datos["vuelto"])
+        except ErrorDeNegocio as error:
+            # Sin internet la caja cobró con los precios que tenía guardados. Si el
+            # precio cambió (o se borró la lista) mientras tanto, el cliente ya pagó
+            # y se fue: se guarda lo que de verdad se cobró y se avisa al organizador.
+            if not desde_sincronizacion or error.codigo != "PAGO_NO_CUADRA":
+                raise
+            total_usd = r2(_cobrado(tasa, datos["pagos"], datos["vuelto"]))
+            alertas.append("COBRO_DISTINTO")
 
         for pago in datos["pagos"]:
             ref = pago.get("referencia")
@@ -181,6 +195,7 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
             "anulada": None, "pedidoId": datos.get("pedidoId"),
         }
         db["ventas"][venta["id"]] = venta
+        db["rechazadas"].pop(venta["id"], None)  # un reintento la aceptó: ya no está rechazada
         from app.modules.pedidos.service import marcar_cobrado  # aquí para no importar en círculo
         marcar_cobrado(db, datos.get("pedidoId"), venta)
         pasaporte.cerrar_venta(db, venta, tarjeta, premio)
@@ -206,6 +221,10 @@ def anular(usuario: Usuario, venta_id: str, motivo: str) -> dict:
             if producto:  # si el producto se borró, no hay a dónde devolverlo
                 producto["stock"] += linea["cantidad"]
         pasaporte.revertir_venta(db, venta)
+        pedido = db["pedidos"].get(venta.get("pedidoId") or "")
+        if pedido and pedido.get("ventaId") == venta["id"]:
+            # el pedido del QR vuelve a "listo" para poder cobrarlo bien
+            pedido.update({"estado": "listo", "ventaId": None, "actualizadoEn": datetime.now(ZONA).isoformat()})
         venta["anulada"] = {"en": datetime.now(ZONA).isoformat(), "por": usuario["id"], "motivo": motivo.strip()}
         return dict(venta)
 

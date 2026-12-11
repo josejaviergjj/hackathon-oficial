@@ -44,10 +44,14 @@ def efectivo_neto(ventas: list[dict]) -> dict:
 
 
 def _ventas_de_la_sesion(db: dict, sesion: dict) -> list[dict]:
-    hasta = sesion.get("cerradaEn") or "9999"
+    # Se comparan como fechas (no como texto): así da igual si la hora vino con
+    # "Z" o con "-04:00", o con o sin milisegundos.
+    fecha = lambda texto: datetime.fromisoformat(texto.replace("Z", "+00:00"))
+    desde = fecha(sesion["abiertaEn"])
+    hasta = fecha(sesion["cerradaEn"]) if sesion.get("cerradaEn") else None
     return [v for v in db["ventas"].values()
-            if v["standId"] == sesion["standId"] and sesion["abiertaEn"] <= v["hechaEn"] < hasta
-            and not v.get("anulada")]
+            if v["standId"] == sesion["standId"] and not v.get("anulada")
+            and desde <= fecha(v["hechaEn"]) and (hasta is None or fecha(v["hechaEn"]) < hasta)]
 
 
 def _con_cuentas(db: dict, sesion: dict) -> dict:
