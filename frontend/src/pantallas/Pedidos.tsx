@@ -7,9 +7,9 @@ import type { Pedido } from '../tipos'
 
 const ABIERTOS: Pedido['estado'][] = ['pendiente', 'aceptado', 'listo']
 const TEXTO: Record<Pedido['estado'], string> = {
-  pendiente: '🆕 Nuevo',
-  aceptado: 'Preparando',
-  listo: 'Listo para entregar',
+  pendiente: 'Por cobrar',
+  aceptado: 'Por cobrar',
+  listo: 'Por cobrar',
   cobrado: 'Cobrado',
   cancelado: 'Cancelado',
 }
@@ -80,14 +80,14 @@ interface Props {
   onCambio: () => void
 }
 
-/** Tarjetas de pedidos: Aceptar / Listo / Cancelar / Cobrar. */
+/** Tarjetas de pedidos: en una feria el cliente pide y paga en el stand, así que solo Cobrar o Cancelar. */
 export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props) {
   const { enLinea } = useRed()
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  async function cambiar(p: Pedido, estado: 'aceptado' | 'listo' | 'cancelado') {
-    if (estado === 'cancelado' && !confirm(`¿Cancelar el pedido ${p.numero} de ${p.cliente.nombre}?`)) return
+  async function cambiar(p: Pedido, estado: 'cancelado') {
+    if (!confirm(`¿Cancelar el pedido ${p.numero} de ${p.cliente.nombre}?`)) return
     setOcupado(p.id)
     setError(null)
     try {
@@ -104,7 +104,7 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
 
   return (
     <div className="pedidos">
-      {!enLinea && <p className="aviso">Sin conexión: los pedidos no se actualizan. Aceptar/Listo/Cancelar necesitan internet.</p>}
+      {!enLinea && <p className="aviso">Sin conexión: los pedidos no se actualizan. Cobrar funciona igual; Cancelar necesita internet.</p>}
       {error && <p className="error">{error}</p>}
       {pedidos.map((p) => (
         <article key={p.id} className={`tarjeta pedido pedido--${p.estado} ${cobrandoId === p.id ? 'pedido--cobrando' : ''}`}>
@@ -128,12 +128,6 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
           <div className="pedido__pie">
             <strong>{usd(p.totalUsd)}</strong>
             <div className="acciones">
-              {p.estado === 'pendiente' && (
-                <button disabled={!enLinea || ocupado === p.id} onClick={() => cambiar(p, 'aceptado')}>Aceptar</button>
-              )}
-              {p.estado === 'aceptado' && (
-                <button disabled={!enLinea || ocupado === p.id} onClick={() => cambiar(p, 'listo')}>Listo</button>
-              )}
               <button className="peligro" disabled={!enLinea || ocupado === p.id} onClick={() => cambiar(p, 'cancelado')}>Cancelar</button>
               <button className="primario" onClick={() => onCobrar(p)}>{cobrandoId === p.id ? 'En el carrito' : 'Cobrar'}</button>
             </div>
