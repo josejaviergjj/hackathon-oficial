@@ -303,7 +303,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
           </button>
         )}
       </aside>
-      {recibo && <Recibo datos={recibo} config={config} onCerrar={() => setRecibo(null)} />}
+      {recibo && <Recibo datos={recibo} config={config} standId={standId} onCerrar={() => setRecibo(null)} />}
       {fiesta && <Celebracion {...fiesta} onFin={terminarFiesta} />}
     </div>
   )

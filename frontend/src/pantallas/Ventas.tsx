@@ -115,7 +115,7 @@ export function Ventas({ standId, standNombre, config }: { standId: string; stan
         {ventas.length === 0 && pendientes.length === 0 && <p className="muted">Todavía no hay ventas hoy.</p>}
       </div>
 
-      {recibo && <Recibo datos={recibo} config={config} onCerrar={() => setRecibo(null)} />}
+      {recibo && <Recibo datos={recibo} config={config} standId={standId} onCerrar={() => setRecibo(null)} />}
     </div>
   )
 }
