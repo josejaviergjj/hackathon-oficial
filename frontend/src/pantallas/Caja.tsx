@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useCallback } from 'react'
 import { ApiError, getListas, getProductos, mensajeDeError } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { mensajeErrorVenta } from '../cobro'
@@ -17,6 +17,7 @@ import { Recibo } from './Recibo'
 import { Icono } from '../iconos'
 import { Monograma } from '../monograma'
 import { tasasDeLaVenta } from '../monedas'
+import { Celebracion } from './Celebracion'
 
 interface Props {
   standId: string
@@ -34,6 +35,8 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
   const [ventaId, setVentaId] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'aviso' | 'error'; texto: string } | null>(null)
   const [recibo, setRecibo] = useState<DatosRecibo | null>(null)
+  const [fiesta, setFiesta] = useState<{ total: string; sinInternet: boolean } | null>(null)
+  const terminarFiesta = useCallback(() => setFiesta(null), [])
   /** Pedido del QR que se está cobrando (la venta lleva su pedidoId). */
   const [pedido, setPedido] = useState<Pedido | null>(null)
   const [verPedidos, setVerPedidos] = useState(false)
@@ -98,7 +101,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     setCarrito(nuevo)
     setPedido(p)
     setListaId('base')
-    setVerPedidos(false)
+    // El panel de pedidos sigue abierto: la tarjeta queda marcada "En el carrito" hasta que se cobre.
     setAviso(faltan.length ? { tipo: 'error', texto: `No alcanza el stock: ${faltan.join(', ')}.` } : null)
     setVentaId(Object.keys(nuevo).length && !faltan.length ? crypto.randomUUID() : null)
   }
@@ -131,6 +134,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
           ? reciboDeVenta(r.venta, standNombre)
           : reciboDeLocal(nueva, productos, standNombre, descuento.usd),
       )
+      setFiesta({ total: usd(r.tipo === 'en_linea' ? r.venta.totalUsd : total), sinInternet: r.tipo !== 'en_linea' })
       setCarrito({})
       setVentaId(null)
       setAviso(
@@ -213,7 +217,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         <h2>Carrito</h2>
         {pedido && (
           <div className="pedido-en-carrito">
-            <span>Pedido <strong>{pedido.numero}</strong> · {pedido.cliente.nombre}</span>
+            <span>Cobrando pedido <strong>{pedido.numero}</strong> · {pedido.cliente.nombre}</span>
             <button
               aria-label="Dejar de cobrar este pedido"
               onClick={() => {
@@ -300,6 +304,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         )}
       </aside>
       {recibo && <Recibo datos={recibo} config={config} onCerrar={() => setRecibo(null)} />}
+      {fiesta && <Celebracion {...fiesta} onFin={terminarFiesta} />}
     </div>
   )
 }

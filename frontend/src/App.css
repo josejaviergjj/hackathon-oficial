@@ -1691,3 +1691,84 @@ a.whatsapp {
   color: var(--bad);
   text-align: right;
 }
+
+/* Celebración al cerrar una venta */
+.celebracion {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.celebracion__pieza {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+  animation: papelito 1.3s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+@keyframes papelito {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  60% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--giro)); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.1), calc(var(--y) + 220px)) rotate(calc(var(--giro) * 1.5)); }
+}
+.celebracion__sello {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 1.4rem 2.2rem;
+  border-radius: 1.4rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--sombra-alta), 0 0 0 6px color-mix(in srgb, var(--ok) 22%, transparent);
+  animation: sello 1.5s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+.celebracion__sello strong {
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+.celebracion__sello span {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.celebracion__check {
+  width: 64px;
+  height: 64px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.celebracion__check circle {
+  stroke-dasharray: 151;
+  stroke-dashoffset: 151;
+  animation: trazo 0.45s ease-out 0.1s forwards;
+}
+.celebracion__check path {
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: trazo 0.3s ease-out 0.45s forwards;
+}
+.celebracion__sello--offline {
+  box-shadow: var(--sombra-alta), 0 0 0 6px color-mix(in srgb, var(--warn) 30%, transparent);
+}
+.celebracion__sello--offline .celebracion__check {
+  stroke: var(--warn);
+}
+@keyframes trazo {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes sello {
+  0% { opacity: 0; transform: scale(0.6) rotate(-6deg); }
+  18% { opacity: 1; transform: scale(1.05) rotate(1deg); }
+  28% { transform: scale(1) rotate(0); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96) translateY(-12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebracion__pieza { display: none; }
+  .celebracion__sello { animation-duration: 1.5s; animation-timing-function: linear; }
+}
