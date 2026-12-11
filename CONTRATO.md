@@ -1,33 +1,209 @@
-# Contrato frontend ↔ backend
+# Contrato frontend ↔ backend — Caja de feria (ventas por stand)
 
 Fuente de verdad de la API. El frontend programa contra esto (con datos falsos
 mientras el backend no esté listo) y el backend lo implementa tal cual.
 Cualquier cambio: commit con prefijo `contrato:` + línea en ESTADO.md.
 
-- URL base en local: `http://localhost:3001/api`
-- Formato: JSON. Errores siempre como `{ "error": "mensaje" }` con su código HTTP.
+- URL base en local: `http://localhost:3001/api` · publicada: `https://hackathon-backend-ln8b.onrender.com/api`
+- Formato: JSON. Errores siempre `{ "error": "mensaje legible", "codigo": "CODIGO" }` con su código HTTP.
+- Rutas con 🔒 piden cabecera `Authorization: Bearer <token>`.
+- Fechas en ISO-8601. Días como `YYYY-MM-DD` (hora de Venezuela).
+
+## Reglas de dinero (las mismas en front y back)
+
+- **Los precios se guardan en USD.** El precio en Bs = `precioUsd × tasa`.
+- **Tasa del día** = bolívares por 1 USD. La pone el organizador.
+- **Cada venta congela la tasa** con la que se cobró: si mañana cambia, la venta de hoy no cambia.
+- Redondeo: USD y Bs a 2 decimales. Tolerancia al comparar: 0,01 USD.
+- **Cuenta que siempre debe cerrar:**
+  `Σ pagos (en USD) − Σ vuelto (en USD) = totalUsd` (± 0,01)
+  donde un monto en Bs pasa a USD dividiendo entre la tasa de la venta.
+- **Vuelto mixto:** el vuelto puede darse en USD, en Bs o en las dos. En la pantalla
+  el cajero escribe todas las partes menos la última, y la última se calcula sola
+  como lo que falta. Ejemplo con tasa 50: total 7,50 $, paga con un billete de 10 $
+  → sobran 2,50 $ → da 2 $ + 25,00 Bs.
+- **Solo da vuelto el efectivo** (USD o Bs). El pago móvil no da vuelto.
+- **Métodos de pago:** vienen de `GET /config` (no los fijes en el código: así se
+  pueden añadir más si cambian las reglas).
+
+| metodo | moneda | da vuelto | pide referencia |
+|---|---|---|---|
+| `efectivo_bs` | BS | sí | no |
+| `divisas` (efectivo USD) | USD | sí | no |
+| `pago_movil` | BS | no | **sí** (número de referencia) |
+
+## Sin internet (el giro de las 12:30)
+
+1. **Cada venta lleva un `id` que crea el dispositivo** (`crypto.randomUUID()`) en el
+   momento de vender. Ese id es la clave para no duplicar: si llega dos veces, se
+   guarda una sola.
+2. El front guarda en el navegador (localStorage/IndexedDB) la sesión, la tasa, el
+   catálogo de su stand y la **cola de ventas pendientes**.
+3. Sin conexión se sigue vendiendo: la venta va a la cola, se descuenta el stock
+   **local** y un producto con stock local 0 no se puede vender (no se vende dos
+   veces el último).
+4. Al volver la conexión: `POST /ventas/sincronizar` con toda la cola. El backend
+   contesta venta por venta: `creada`, `ya_existia` (no se duplica, para el front es
+   éxito) o `rechazada` (p. ej. otro dispositivo vendió el último: `SIN_STOCK`).
+   Las rechazadas se le muestran al vendedor; nunca se pierden en silencio.
+5. Se usa la tasa guardada en el dispositivo; cada venta manda la tasa con la que se cobró.
+6. Para la demo: un interruptor "Simular sin internet" en el front que fuerza el modo
+   sin conexión (más seguro que apagar el wifi en vivo).
+
+## Usuarios de prueba (los crea el backend al arrancar)
+
+| usuario | clave | rol | stand |
+|---|---|---|---|
+| `admin` | `1234` | organizador | — |
+| `arepas` | `1234` | emprendedor | `st-arepas` |
+| `cafe` | `1234` | emprendedor | `st-cafe` |
+
+## Tipos
+
+```ts
+type Rol = "organizador" | "emprendedor";
+type Moneda = "USD" | "BS";
+
+interface Usuario { id: string; nombre: string; usuario: string; rol: Rol; standId: string | null }
+interface Stand { id: string; nombre: string; emprendedor: string }
+interface Producto { id: string; standId: string; nombre: string; precioUsd: number; stock: number; emoji: string }
+interface Tasa { bsPorUsd: number; actualizadaEn: string }
+
+interface ItemVenta { productoId: string; cantidad: number }              // lo que manda el front
+interface LineaVenta { productoId: string; nombre: string; precioUsd: number; cantidad: number; subtotalUsd: number } // lo que guarda el back (congelado)
+interface Pago { metodo: string; moneda: Moneda; monto: number; referencia?: string }
+interface ParteVuelto { moneda: Moneda; monto: number }
+
+interface VentaNueva {
+  id: string;            // UUID creado en el dispositivo
+  standId: string;
+  hechaEn: string;       // hora del dispositivo al vender
+  tasa: number;          // tasa con la que se cobró
+  items: ItemVenta[];
+  pagos: Pago[];
+  vuelto: ParteVuelto[]; // [] si no hay vuelto
+  sinConexion: boolean;  // true si se hizo sin internet
+}
+
+interface Venta extends Omit<VentaNueva, "items"> {
+  lineas: LineaVenta[];
+  totalUsd: number;
+  totalBs: number;
+  vendedorId: string;
+  recibidaEn: string;    // hora del servidor
+  alertas: string[];     // p. ej. ["PAGO_MOVIL_REPETIDO"]
+}
+```
 
 ## Endpoints
 
-<!-- Plantilla. Copiar un bloque por endpoint. -->
-
 ### GET /api/health
-Comprueba que el backend está vivo.
+Respuesta 200: `{ "ok": true }`
 
-Respuesta 200:
+### GET /api/config
+Lo que puede cambiar sin tocar el código.
 ```json
-{ "ok": true }
+{
+  "monedas": ["USD", "BS"],
+  "metodosPago": [
+    { "id": "efectivo_bs", "nombre": "Efectivo Bs", "moneda": "BS", "daVuelto": true, "pideReferencia": false },
+    { "id": "divisas", "nombre": "Divisas ($)", "moneda": "USD", "daVuelto": true, "pideReferencia": false },
+    { "id": "pago_movil", "nombre": "Pago móvil", "moneda": "BS", "daVuelto": false, "pideReferencia": true }
+  ]
+}
 ```
 
-### (ejemplo) POST /api/items
-Body:
+### POST /api/auth/login
+Body: `{ "usuario": "arepas", "clave": "1234" }`
+200: `{ "token": "string", "usuario": Usuario }` · 401 `CREDENCIALES`
+
+### GET /api/auth/yo 🔒
+200: `Usuario`
+
+### GET /api/tasa
+200: `Tasa`
+
+### PUT /api/tasa 🔒 (organizador)
+Body: `{ "bsPorUsd": 52.5 }` → 200: `Tasa`
+
+### GET /api/stands 🔒
+Organizador: todos. Emprendedor: solo el suyo. 200: `Stand[]`
+
+### POST /api/stands 🔒 (organizador)
+Crea el stand y su usuario emprendedor (clave por defecto `1234`).
+Body: `{ "nombre": "Tequeños Ana", "usuario": "ana" }` → 201: `Stand`
+
+### GET /api/stands/:standId/productos 🔒
+200: `Producto[]`
+
+### POST /api/stands/:standId/productos 🔒 (dueño del stand u organizador)
+Body: `{ "nombre": "Arepa reina", "precioUsd": 3.5, "stock": 20, "emoji": "🫓" }` → 201: `Producto`
+
+### PATCH /api/productos/:id 🔒
+Body con cualquiera de: `nombre`, `precioUsd`, `stock`, `emoji` → 200: `Producto`
+
+### DELETE /api/productos/:id 🔒
+204
+
+### POST /api/ventas 🔒
+Body: `VentaNueva`. **Idempotente por `id`.**
+- 201: `Venta` (creada) · 200: `Venta` (ese id ya existía, no se duplica)
+- 409 `SIN_STOCK` · 409 `PAGO_MOVIL_REPETIDO` (esa referencia ya se usó) ·
+  400 `PAGO_NO_CUADRA` (la cuenta de pagos − vuelto no da el total) · 400 `VUELTO_INVALIDO`
+- El stock baja en la misma operación.
+
+### POST /api/ventas/sincronizar 🔒
+Sube la cola de ventas hechas sin internet. Se procesan por `hechaEn`.
+Body: `{ "ventas": VentaNueva[] }`
+200:
 ```json
-{ "nombre": "string" }
+{
+  "resultados": [
+    { "id": "uuid-1", "estado": "creada" },
+    { "id": "uuid-2", "estado": "ya_existia" },
+    { "id": "uuid-3", "estado": "rechazada", "codigo": "SIN_STOCK", "error": "Ya no quedan Arepa reina" }
+  ],
+  "productos": [ /* Producto[] del stand ya actualizados, para refrescar el stock local */ ]
+}
 ```
-Respuesta 201:
+Un pago móvil repetido que llega por sincronización NO se rechaza (la venta ya se
+hizo en la calle): se guarda con `alertas: ["PAGO_MOVIL_REPETIDO"]` y lo ve el organizador.
+
+### GET /api/ventas?standId=&fecha= 🔒
+200: `Venta[]` (más reciente primero)
+
+### GET /api/reportes/stand/:standId?fecha=YYYY-MM-DD 🔒
+Reporte del día de un stand (si no hay fecha, hoy).
 ```json
-{ "id": "string", "nombre": "string", "creadoEn": "ISO-8601" }
+{
+  "standId": "st-arepas", "nombre": "Arepas Doña Carmen", "fecha": "2026-12-11",
+  "cantidadVentas": 12, "totalUsd": 48.5, "totalBs": 2546.25,
+  "porMetodo": [ { "metodo": "divisas", "moneda": "USD", "monto": 30 }, { "metodo": "pago_movil", "moneda": "BS", "monto": 900 } ],
+  "vueltoEntregado": { "USD": 4, "BS": 150 },
+  "efectivoEnCaja": { "USD": 26, "BS": 400 },
+  "productos": [ { "productoId": "p1", "nombre": "Arepa reina", "cantidad": 8, "totalUsd": 28 } ],
+  "ventasSinConexion": 3,
+  "alertas": [ { "ventaId": "uuid", "codigo": "PAGO_MOVIL_REPETIDO", "detalle": "Referencia 123456" } ]
+}
 ```
 
-## Tipos compartidos
-<!-- Si usan TypeScript, también pueden vivir en /shared/types.ts -->
+### GET /api/reportes/general?fecha=YYYY-MM-DD 🔒 (organizador)
+```json
+{
+  "fecha": "2026-12-11", "tasa": 52.5,
+  "cantidadVentas": 40, "totalUsd": 180, "totalBs": 9450,
+  "porMetodo": [ ... ], "efectivoEnCaja": { "USD": 0, "BS": 0 },
+  "stands": [ { "standId": "st-arepas", "nombre": "...", "cantidadVentas": 12, "totalUsd": 48.5 } ],
+  "alertas": [ ... ]
+}
+```
+
+### GET /api/publico/stands/:standId/catalogo  (sin login — para el QR)
+```json
+{
+  "stand": { "id": "st-arepas", "nombre": "Arepas Doña Carmen" },
+  "tasa": 52.5,
+  "productos": [ { "id": "p1", "nombre": "Arepa reina", "emoji": "🫓", "precioUsd": 3.5, "precioBs": 183.75, "disponible": true } ]
+}
+```
+El QR del stand apunta a `https://hackathon-oficial.vercel.app/c/<standId>`.

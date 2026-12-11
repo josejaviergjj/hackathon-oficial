@@ -5,15 +5,37 @@ Este repo es la memoria compartida: lo que no está aquí (en código, CONTRATO.
 ESTADO.md o en los Issues) los otros asistentes NO lo saben.
 
 ## Qué estamos construyendo
-<!-- Rellenar en los primeros 20 minutos: 2-3 frases sobre la idea y el flujo del demo -->
-Por definir.
+**Caja para ferias de emprendedores.** Cada stand vende desde el navegador y el
+organizador ve todo. La API completa está en `CONTRATO.md`.
+
+Obligatorio:
+- Usuarios con rol **organizador** o **emprendedor** (dueño de un stand).
+- Catálogo e inventario por stand: **el stock baja al vender**.
+- Cobro en **Bs y $ con la tasa del día**, y **vuelto mixto** (parte en $, parte en Bs).
+- Pago en **efectivo Bs, pago móvil o divisas** (se pueden combinar en una venta).
+- **Reporte del día por stand** y uno **general** para el organizador.
+
+Suma puntos:
+- Catálogo para el comprador por **QR** (página pública `/c/<standId>`).
+- Detecta **pagos móviles repetidos** (misma referencia).
+
+**GIRO (12:30): "se fue el internet".** Se sigue vendiendo sin conexión; al volver
+se sincroniza sin duplicar ni perder ventas, y sin vender dos veces el último
+producto. Cómo: cada venta lleva un `id` creado en el dispositivo, cola local de
+pendientes, stock local y `POST /ventas/sincronizar` (ver CONTRATO.md).
+
+Puntuación: funciona en vivo 20 · obligatorio 20 · giro 20 · complejidad y extras 15 ·
+creatividad/UX 10 · commits de los 3 · 5 · uso de IA explicado 5 · presentación 5.
+Empate: gana quien tenga más puntos en el giro → el modo sin internet es prioridad.
+
+**Diseño abierto:** métodos de pago y monedas vienen de `GET /config`, no fijos en
+el código, para adaptarnos rápido si cambian las reglas.
 
 ## Stack
-<!-- Rellenar al decidirlo. Propuesta por defecto: -->
 - Frontend: React + Vite (TypeScript) en `/frontend`
-- Backend: Node + Express (TypeScript) en `/backend`
-- Base de datos: SQLite (archivo local) o Supabase si hace falta login/nube
-- Deploy: Vercel (frontend) + Railway/Render (backend)
+- Backend: Python + FastAPI en `/backend`, datos en memoria guardados en un
+  archivo JSON (si no hay datos, crea los de prueba al arrancar)
+- Deploy: Vercel (frontend) + Render (backend)
 
 ## Roles y dueños de carpetas
 | Rol | Persona | Carpetas que le pertenecen |
@@ -53,5 +75,5 @@ Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
 - Frontend: `cd frontend && npm install && npm run dev` → http://localhost:5173
   (llama a la API en `VITE_API_URL`, por defecto `http://localhost:3001/api`;
   todas las llamadas viven en `frontend/src/api.ts`; detalles en `frontend/README.md`)
-- Backend: `cd backend && npm install && npm run dev` → http://localhost:3001/api
-  (detalles y cómo añadir endpoints en `backend/README.md`)
+- Backend: `cd backend && pip install -r requirements.txt && uvicorn app.main:app --reload --port 3001`
+  → http://localhost:3001/api (documentación interactiva en http://localhost:3001/docs)
