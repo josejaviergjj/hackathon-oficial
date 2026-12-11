@@ -24,6 +24,7 @@ from app.modules.dispositivos.router import router as dispositivos_router
 from app.modules.monedas.router import router as monedas_router
 from app.modules.recibos.router import router as recibos_router
 from app.modules.feria.router import router as feria_router
+from app.modules.cuentas.router import router as cuentas_router
 from app.modules.pasaporte.router import router as pasaporte_router
 from app.modules.pedidos.router import router as pedidos_router
 from app.modules.publico.router import router as publico_router
@@ -66,7 +67,7 @@ def health():
 
 for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router, sincronizacion_router, ventas_router,
                reportes_router, publico_router, catalogo_web_router, caja_router, pedidos_router, pasaporte_router,
-               dispositivos_router, respaldo_router, demo_router, monedas_router, recibos_router, feria_router):
+               dispositivos_router, respaldo_router, demo_router, monedas_router, recibos_router, feria_router, cuentas_router):
     api.include_router(modulo)
 
 app.include_router(api)
