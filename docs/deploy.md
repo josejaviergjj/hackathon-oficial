@@ -5,8 +5,16 @@ Objetivo: que el jurado pueda abrir una URL pública con el proyecto funcionando
 
 | Parte | Servicio | Carpeta del repo | URL final (rellenar) |
 |---|---|---|---|
-| Frontend | Vercel | `frontend/` | `https://_____.vercel.app` |
-| Backend | Render | `backend/` | `https://_____.onrender.com/api` |
+| Frontend | Vercel (equipo `hackatom`, proyecto `hackathon-frontend`, cuenta de Charlin) | `frontend/` | https://hackathon-frontend-azure-delta.vercel.app |
+| Backend | Render (cuenta de José Javier) | `backend/` | https://hackathon-backend-ln8b.onrender.com/api |
+
+> **Estado actual:** el frontend se publicó con la CLI (plan B del paso 5), así
+> que **no se publica solo con cada push**. Para publicar cambios del frontend:
+> `cd frontend && npx vercel --prod` (desde el PC de Charlin, que tiene la sesión
+> de Vercel). Para que sea automático: en Vercel → Account Settings →
+> Authentication → conectar **GitHub** (`charlincharlin`), y luego
+> `npx vercel git connect` desde la raíz del repo y poner Root Directory =
+> `frontend` en Settings del proyecto.
 
 ---
 

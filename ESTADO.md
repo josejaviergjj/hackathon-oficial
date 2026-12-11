@@ -11,3 +11,4 @@ Una línea por avance, al final del archivo. Formato:
 - [21:12] [integ] docs/deploy.md (Vercel + Render) y docs/presentacion.md listos. Esta noche: crear cuentas de Vercel y Render.
 - [21:16] [front] Proyecto React + Vite + TS en frontend/: pantalla que llama a GET /api/health y muestra si el backend está conectado (probado con el backend local). Lee VITE_API_URL, listo para Vercel.
 - [21:54] [back] Backend publicado: https://hackathon-backend-ln8b.onrender.com/api (health OK). Para Vercel: VITE_API_URL=https://hackathon-backend-ln8b.onrender.com/api
+- [22:28] [integ] Deploy listo: https://hackathon-frontend-azure-delta.vercel.app / https://hackathon-backend-ln8b.onrender.com/api

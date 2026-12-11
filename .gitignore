@@ -9,3 +9,4 @@ build/
 .claude/settings.local.json
 __pycache__/
 .venv/
+.vercel/

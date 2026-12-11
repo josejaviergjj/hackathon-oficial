@@ -2,7 +2,7 @@
 
 Proyecto del equipo para la Hello World; Cup 2026 (UNET).
 
-- Demo (frontend): _por publicar_
+- Demo (frontend): https://hackathon-frontend-azure-delta.vercel.app
 - API (backend): https://hackathon-backend-ln8b.onrender.com/api
 
 ## Equipo
