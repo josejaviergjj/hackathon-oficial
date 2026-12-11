@@ -107,7 +107,7 @@ def restaurar(paquete: dict) -> dict:
                 for pago in valor["pagos"]:
                     ref = pago.get("referencia")
                     # El servidor reiniciado no conocía las referencias del respaldo: se detecta ahora.
-                    if pago.get("metodo") == "pago_movil" and ref and refs_respaldo.get(ref, valor["id"]) != valor["id"]:
+                    if ref and refs_respaldo.get(ref, valor["id"]) != valor["id"]:
                         if "PAGO_MOVIL_REPETIDO" not in valor["alertas"]:
                             valor["alertas"].append("PAGO_MOVIL_REPETIDO")
 
