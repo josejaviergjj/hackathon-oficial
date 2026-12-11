@@ -74,6 +74,10 @@ export interface VentaNueva {
   vuelto: ParteVuelto[]
   sinConexion: boolean
   pedidoId?: string
+  /** Código del pasaporte de la feria (PF-XXXX): pone el sello del stand. */
+  tarjetaCodigo?: string
+  /** Código del premio que se canjea: el backend calcula el descuento. */
+  recompensaCodigo?: string
 }
 
 export interface Venta extends Omit<VentaNueva, 'items'> {
@@ -84,7 +88,43 @@ export interface Venta extends Omit<VentaNueva, 'items'> {
   recibidaEn: string
   alertas: string[]
   anulada?: { en: string; por: string; motivo: string } | null
+  subtotalUsd?: number
+  descuentoUsd?: number
+  sellosGanados?: number
+  /** Códigos de los premios que ganó con esta compra. */
+  premiosGanados?: string[]
 }
+
+// ---- Pasaporte de la feria (lo que usa la caja) ----
+export interface Recompensa {
+  tipo: 'descuento_porcentaje' | 'descuento_monto' | 'producto' | 'personalizada'
+  valor: number
+  productoId: string | null
+  titulo: string
+  descripcion: string
+}
+export interface PremioGanado extends Recompensa {
+  codigo: string
+  nivel: string
+  sello: number
+  ganadoEn: string
+  canjeadoEn: string | null
+  ventaId: string | null
+}
+export interface Pasaporte {
+  codigo: string
+  cliente: { nombre: string; telefono: string }
+  nivelIndice: number
+  nivel: { id: string; nombre: string; sellos: number; recompensa: Recompensa }
+  totalNiveles: number
+  sellos: number
+  standsSellados: { standId: string; nombre: string; logo: string | null }[]
+  tarjetasCompletadas: number
+  terminado: boolean
+  premios: PremioGanado[]
+}
+/** GET /pasaporte/premios/:codigo */
+export type PremioConsultado = PremioGanado & { cliente: { nombre: string; telefono: string }; tarjetaCodigo: string }
 
 export interface SesionCaja {
   id: string

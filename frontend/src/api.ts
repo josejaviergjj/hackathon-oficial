@@ -9,8 +9,10 @@ import type {
   Config,
   EstadoCaja,
   ListaPrecios,
+  Pasaporte,
   Pedido,
   PorMoneda,
+  PremioConsultado,
   Producto,
   ReporteGeneral,
   ReporteStand,
@@ -166,6 +168,11 @@ export const getPedidos = (standId: string, estados: Pedido['estado'][]) =>
   request<Pedido[]>('GET', `/stands/${standId}/pedidos?estado=${estados.join(',')}`)
 export const cambiarEstadoPedido = (id: string, estado: 'aceptado' | 'listo' | 'cancelado') =>
   request<Pedido>('PATCH', `/pedidos/${id}`, { estado })
+
+export const getPasaporte = (codigo: string) =>
+  request<Pasaporte>('GET', `/pasaporte/tarjetas/${encodeURIComponent(codigo)}`)
+export const getPremio = (codigo: string) =>
+  request<PremioConsultado>('GET', `/pasaporte/premios/${encodeURIComponent(codigo)}`)
 
 export const getVentas = (filtro: { standId?: string; fecha?: string } = {}) =>
   request<Venta[]>('GET', `/ventas?${new URLSearchParams(filtro)}`)

@@ -13,6 +13,9 @@ import type {
   ListaPrecios,
   Pedido,
   MontoPorMetodo,
+  Pasaporte,
+  PremioGanado,
+  Recompensa,
   Producto,
   ReporteGeneral,
   ReporteStand,
@@ -35,6 +38,7 @@ interface Db {
   ventas: Venta[]
   cajas: Omit<SesionCaja, 'esperado' | 'cantidadVentas'>[]
   pedidos: Pedido[]
+  pasaportes: Pasaporte[]
 }
 
 const CONFIG: Config = {
@@ -75,7 +79,72 @@ function semilla(): Db {
     ventas: [],
     cajas: [],
     pedidos: [],
+    pasaportes: semillaPasaportes(),
   }
+}
+
+// ---- Pasaporte de la feria (versión corta del backend: 1 sello por stand distinto) ----
+const NIVELES: { id: string; nombre: string; sellos: number; recompensa: Recompensa; enElCamino: { sello: number; recompensa: Recompensa }[] }[] = [
+  {
+    id: 'n-explorador', nombre: 'Explorador', sellos: 2, enElCamino: [],
+    recompensa: { tipo: 'descuento_porcentaje', valor: 10, productoId: null, titulo: '10 % en tu próxima compra', descripcion: 'En cualquier stand.' },
+  },
+  {
+    id: 'n-viajero', nombre: 'Viajero', sellos: 2,
+    enElCamino: [{ sello: 1, recompensa: { tipo: 'producto', valor: 0, productoId: 'p-guayoyo', titulo: 'Guayoyo gratis', descripcion: 'En el Café de la Montaña.' } }],
+    recompensa: { tipo: 'personalizada', valor: 0, productoId: null, titulo: 'Entrada al sorteo', descripcion: 'Del cierre de la feria.' },
+  },
+]
+
+function premio(codigo: string, r: Recompensa, nivel: string, sello: number): PremioGanado {
+  return { ...r, codigo, nivel, sello, ganadoEn: ahoraVenezuela(), canjeadoEn: null, ventaId: null }
+}
+
+function semillaPasaportes(): Pasaporte[] {
+  return [{
+    codigo: 'PF-DEMO', cliente: { nombre: 'Ana Pérez', telefono: '04141234567' },
+    nivelIndice: 1, nivel: NIVELES[1], totalNiveles: NIVELES.length, sellos: 0, standsSellados: [],
+    tarjetasCompletadas: 1, terminado: false,
+    premios: [premio('ANA10X', NIVELES[0].recompensa, 'Explorador', 2), premio('GUAY01', NIVELES[1].enElCamino[0].recompensa, 'Viajero', 1)],
+  }]
+}
+
+const limpio = (c: unknown) => String(c ?? '').toUpperCase().replace(/[^0-9A-Z-]/g, '')
+
+function pasaporteDe(db: Db, codigo: unknown): Pasaporte {
+  const t = db.pasaportes.find((x) => x.codigo === limpio(codigo))
+  if (!t) throw new Fallo(404, 'TARJETA_INVALIDA', 'Ese pasaporte no existe.')
+  return t
+}
+
+function premioDe(db: Db, codigo: unknown): { tarjeta: Pasaporte; premio: PremioGanado } {
+  for (const tarjeta of db.pasaportes) {
+    const p = tarjeta.premios.find((x) => x.codigo === limpio(codigo))
+    if (p) return { tarjeta, premio: p }
+  }
+  throw new Fallo(404, 'RECOMPENSA_INVALIDA', 'Ese código de premio no existe.')
+}
+
+/** Pone el sello del stand (si aún no lo tiene en este nivel) y devuelve los premios ganados. */
+function sellar(t: Pasaporte, stand: Stand): { sellos: number; ganados: PremioGanado[] } {
+  if (t.terminado || t.standsSellados.some((s) => s.standId === stand.id)) return { sellos: 0, ganados: [] }
+  const nivel = NIVELES[t.nivelIndice]
+  t.sellos += 1
+  t.standsSellados.push({ standId: stand.id, nombre: stand.nombre, logo: null })
+  const nuevo = () => Math.random().toString(36).slice(2, 8).toUpperCase()
+  const ganados = nivel.enElCamino.filter((e) => e.sello === t.sellos).map((e) => premio(nuevo(), e.recompensa, nivel.nombre, t.sellos))
+  if (t.sellos >= nivel.sellos) {
+    ganados.push(premio(nuevo(), nivel.recompensa, nivel.nombre, t.sellos))
+    t.tarjetasCompletadas += 1
+    if (t.nivelIndice + 1 < NIVELES.length) {
+      t.nivelIndice += 1
+      t.nivel = NIVELES[t.nivelIndice]
+      t.sellos = 0
+      t.standsSellados = []
+    } else t.terminado = true
+  }
+  t.premios = [...ganados, ...t.premios]
+  return { sellos: 1, ganados }
 }
 
 /** Borra los datos falsos y vuelve a los de prueba. */
@@ -133,7 +202,36 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
       subtotalUsd: r2(precio * item.cantidad),
     })
   }
-  const totalUsd = r2(lineas.reduce((s, l) => s + l.subtotalUsd, 0))
+  const subtotalUsd = r2(lineas.reduce((s, l) => s + l.subtotalUsd, 0))
+  const alertas: string[] = []
+
+  // Pasaporte: con internet un código malo detiene la venta; por la cola se acepta con alerta.
+  let tarjeta: Pasaporte | null = null
+  if (v.tarjetaCodigo) {
+    try {
+      tarjeta = pasaporteDe(db, v.tarjetaCodigo)
+    } catch (e) {
+      if (!porSync) throw e
+      alertas.push('TARJETA_INVALIDA')
+    }
+  }
+  let canje: PremioGanado | null = null
+  let descuentoUsd = 0
+  if (v.recompensaCodigo) {
+    canje = premioDe(db, v.recompensaCodigo).premio
+    if (canje.canjeadoEn) {
+      if (!porSync) throw new Fallo(409, 'RECOMPENSA_USADA', 'Ese premio ya se canjeó.')
+      alertas.push('RECOMPENSA_REPETIDA')
+    }
+    if (canje.tipo === 'descuento_porcentaje') descuentoUsd = r2((subtotalUsd * canje.valor) / 100)
+    else if (canje.tipo === 'descuento_monto') descuentoUsd = Math.min(canje.valor, subtotalUsd)
+    else if (canje.tipo === 'producto') {
+      const l = lineas.find((x) => x.productoId === canje!.productoId)
+      if (!l) throw new Fallo(400, 'RECOMPENSA_NO_APLICA', `Añade al carrito el producto del premio (${canje.titulo}) para canjearlo.`)
+      descuentoUsd = l.precioUsd
+    }
+  }
+  const totalUsd = r2(subtotalUsd - descuentoUsd)
 
   // Solo el efectivo da vuelto.
   const efectivoUsd = v.pagos
@@ -146,7 +244,6 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
   if (Math.abs(pagadoUsd - vueltoUsd - totalUsd) > 0.01)
     throw new Fallo(400, 'PAGO_NO_CUADRA', 'Los pagos menos el vuelto no dan el total.')
 
-  const alertas: string[] = []
   for (const p of v.pagos) {
     if (!p.referencia) continue
     const repetida = db.ventas.some((x) => x.pagos.some((q) => q.metodo === p.metodo && q.referencia === p.referencia))
@@ -164,6 +261,8 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
   const venta: Venta = {
     ...resto,
     lineas,
+    subtotalUsd,
+    descuentoUsd,
     totalUsd,
     totalBs: r2(totalUsd * v.tasa),
     vendedorId: u.id,
@@ -172,6 +271,11 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
     anulada: null,
   }
   db.ventas.push(venta)
+  if (canje && !canje.canjeadoEn) Object.assign(canje, { canjeadoEn: venta.recibidaEn, ventaId: venta.id })
+  const stand = db.stands.find((s) => s.id === v.standId)
+  const sello = tarjeta && stand ? sellar(tarjeta, stand) : { sellos: 0, ganados: [] }
+  venta.sellosGanados = sello.sellos
+  venta.premiosGanados = sello.ganados.map((p) => p.codigo)
   const pedido = v.pedidoId ? db.pedidos.find((p) => p.id === v.pedidoId) : undefined
   if (pedido && pedido.standId === v.standId && !['cobrado', 'cancelado'].includes(pedido.estado))
     Object.assign(pedido, { estado: 'cobrado', ventaId: venta.id, actualizadoEn: ahoraVenezuela() })
@@ -406,6 +510,12 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     }
     return ok(prod)
   }
+  if (es('GET', '/pasaporte/tarjetas/:id')) return ok(pasaporteDe(db, partes[2]))
+  if (es('GET', '/pasaporte/premios/:id')) {
+    const { tarjeta, premio } = premioDe(db, partes[2])
+    if (premio.canjeadoEn) throw new Fallo(409, 'RECOMPENSA_USADA', 'Ese premio ya se canjeó.')
+    return ok({ ...premio, cliente: tarjeta.cliente, tarjetaCodigo: tarjeta.codigo })
+  }
   if (es('POST', '/ventas')) {
     const { venta, nueva } = registrarVenta(db, u, cuerpo, false)
     return ok(venta, nueva ? 201 : 200)
@@ -565,6 +675,7 @@ export async function responderFalso(
   const db = leer<Db | null>(CLAVES.mock, null) ?? semilla()
   db.cajas ??= [] // datos guardados antes de existir los turnos de caja
   db.pedidos ??= []
+  db.pasaportes ??= semillaPasaportes()
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
     guardar(CLAVES.mock, db)

@@ -88,7 +88,8 @@ export function validarCobro(
   metodos: MetodoPago[],
 ): string | null {
   if (!(tasa > 0)) return 'No hay tasa del día.'
-  if (pagos.length === 0) return 'Agrega al menos un pago.'
+  // Un premio puede dejar el total en 0: entonces no hace falta ningún pago.
+  if (pagos.length === 0) return totalUsd > TOLERANCIA_USD ? 'Agrega al menos un pago.' : null
   for (const p of pagos) {
     const m = metodos.find((x) => x.id === p.metodo)
     if (!m) return 'Método de pago desconocido.'
@@ -116,6 +117,14 @@ export function mensajeErrorVenta(codigo: string, mensaje: string): string {
       return 'Los pagos menos el vuelto no dan el total. Revisa los montos.'
     case 'VUELTO_INVALIDO':
       return 'El vuelto no es válido: solo el efectivo da vuelto.'
+    case 'TARJETA_INVALIDA':
+      return 'Ese pasaporte no existe. Revisa el código (PF-XXXX).'
+    case 'RECOMPENSA_INVALIDA':
+      return 'Ese código de premio no existe.'
+    case 'RECOMPENSA_USADA':
+      return 'Ese premio ya se canjeó.'
+    case 'RECOMPENSA_NO_APLICA':
+      return mensaje
     default:
       return mensaje
   }
