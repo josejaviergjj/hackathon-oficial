@@ -11,14 +11,16 @@ import { Login } from './pantallas/Login'
 import { ReporteDelStand, ReporteGeneralVista } from './pantallas/Reportes'
 import { Stands } from './pantallas/Stands'
 import { TasaVista } from './pantallas/TasaVista'
+import { Turno } from './pantallas/Turno'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 
-type Vista = 'caja' | 'inventario' | 'reporte' | 'tasa' | 'stands' | 'general'
+type Vista = 'caja' | 'turno' | 'inventario' | 'reporte' | 'tasa' | 'stands' | 'general'
 
 const MENU: Record<Rol, { id: Vista; texto: string }[]> = {
   emprendedor: [
     { id: 'caja', texto: '🧾 Caja' },
+    { id: 'turno', texto: '💵 Abrir/cerrar caja' },
     { id: 'inventario', texto: '📦 Inventario' },
     { id: 'reporte', texto: '📊 Reporte del día' },
   ],
@@ -130,6 +132,7 @@ function App() {
         ) : (
           <>
             {actual === 'caja' && usuario.standId && <Caja standId={usuario.standId} tasa={tasa} config={config} />}
+            {actual === 'turno' && usuario.standId && <Turno standId={usuario.standId} />}
             {actual === 'inventario' && usuario.standId && <Inventario standId={usuario.standId} tasa={tasa} />}
             {actual === 'reporte' && usuario.standId && <ReporteDelStand standId={usuario.standId} config={config} />}
             {actual === 'tasa' && (

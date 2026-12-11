@@ -550,3 +550,13 @@ button.grande {
   margin: 0;
   padding-left: 1.2rem;
 }
+.turno {
+  display: grid;
+  gap: 0.6rem;
+}
+.turno h3 {
+  margin: 0;
+}
+.turno .cifra span:last-child {
+  color: var(--muted);
+}

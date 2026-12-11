@@ -142,6 +142,23 @@ export function ReporteDelStand({ standId, config }: { standId: string; config: 
           </div>
           <Alertas alertas={r.alertas} />
           <ListaStockBajo items={r.stockBajo} />
+          {r.caja && (
+            <section className="tarjeta">
+              <h3>{r.caja.cerradaEn ? '🔒 Último cierre de caja' : '🟢 Caja abierta'}</h3>
+              <div className="dos">
+                <Cifra titulo="Debería haber" valor={usd(r.caja.esperado.USD)} detalle={bs(r.caja.esperado.BS)} />
+                {r.caja.contado && r.caja.diferencia ? (
+                  <Cifra
+                    titulo="Diferencia (contado − esperado)"
+                    valor={usd(r.caja.diferencia.USD)}
+                    detalle={bs(r.caja.diferencia.BS)}
+                  />
+                ) : (
+                  <Cifra titulo="Fondo inicial" valor={usd(r.caja.fondo.USD)} detalle={bs(r.caja.fondo.BS)} />
+                )}
+              </div>
+            </section>
+          )}
           <div className="rejilla">
             <PorMetodo filas={r.porMetodo} config={config} />
             <Caja titulo="Efectivo en caja" montos={r.efectivoEnCaja} />
