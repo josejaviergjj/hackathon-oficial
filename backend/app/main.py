@@ -16,6 +16,7 @@ from app.modules.catalogo.router import router as catalogo_router
 from app.modules.config.router import router as config_router
 from app.modules.stands.router import router as stands_router
 from app.modules.tasa.router import router as tasa_router
+from app.modules.ventas.router import router as ventas_router
 
 
 @asynccontextmanager
@@ -44,7 +45,7 @@ def health():
     return {"ok": True}
 
 
-for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router):
+for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router, ventas_router):
     api.include_router(modulo)
 
 app.include_router(api)

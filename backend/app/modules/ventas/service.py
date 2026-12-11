@@ -1,0 +1,188 @@
+"""
+Registrar una venta: aquí se decide cuánto se cobra y cuánto vuelto se da.
+
+═══════════════════════════════════════════════════════════════════════════════
+ TODO SE CONGELA
+═══════════════════════════════════════════════════════════════════════════════
+Una venta es un documento histórico. Cada línea guarda su copia del nombre y
+del precio, y la venta guarda la tasa con la que se cobró. Si mañana cambian el
+precio o la tasa, el reporte de hoy no cambia.
+
+═══════════════════════════════════════════════════════════════════════════════
+ PAGO DIVIDIDO Y VUELTO CRUZADO
+═══════════════════════════════════════════════════════════════════════════════
+Compra de 7,50 $ con tasa 50. El cliente da un billete de 10 $ y se le dan 2 $
+más 25 Bs de vuelto:
+
+    pagos:  divisas      USD  10,00   →  10,00 $
+    vuelto:              USD   2,00   →   2,00 $
+                         BS   25,00   →   0,50 $
+    10,00 − 2,00 − 0,50 = 7,50 ✔
+
+Solo el efectivo da vuelto: el vuelto no puede pasar de lo pagado en efectivo.
+
+═══════════════════════════════════════════════════════════════════════════════
+ UNA SOLA VEZ (para el modo sin internet)
+═══════════════════════════════════════════════════════════════════════════════
+El `id` lo crea el dispositivo al vender. Si la misma venta llega dos veces
+(se reintentó, se sincronizó dos veces), la segunda no hace nada y devuelve la
+primera. Todo pasa dentro de una transacción con candado: o se guarda la venta
+Y baja el stock, o no pasa ninguna de las dos.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from app.core.config import ZONA
+from app.core.deps import Usuario, exigir_acceso_al_stand
+from app.core.dinero import TOLERANCIA, a_bs, a_usd, r2
+from app.core.errores import ErrorDeNegocio
+from app.db.almacen import almacen
+from app.modules.catalogo.service import precio_en_lista
+from app.modules.config.service import metodo as buscar_metodo
+from app.modules.stands.service import obtener as obtener_stand
+
+PAGO_MOVIL_REPETIDO = "PAGO_MOVIL_REPETIDO"
+#: Más atrás que esto, es más probable que el reloj del dispositivo esté mal.
+MAS_VIEJA_QUE_SE_RESPETA = timedelta(days=30)
+
+
+def _cuando(hecha_en: str | None, ahora: datetime) -> str:
+    """La hora del dispositivo si es creíble; si no, la del servidor."""
+    if hecha_en:
+        try:
+            momento = datetime.fromisoformat(hecha_en.replace("Z", "+00:00"))
+            if momento.tzinfo is None:
+                momento = momento.replace(tzinfo=ZONA)
+            if ahora - MAS_VIEJA_QUE_SE_RESPETA <= momento <= ahora + timedelta(minutes=5):
+                return momento.astimezone(ZONA).isoformat()
+        except ValueError:
+            pass
+    return ahora.isoformat()
+
+
+def dia_de(venta: dict) -> str:
+    return datetime.fromisoformat(venta["hechaEn"]).astimezone(ZONA).date().isoformat()
+
+
+def _lineas(db: dict, stand_id: str, items: list[dict], lista_id: str | None) -> list[dict]:
+    cantidades: dict[str, int] = {}
+    for item in items:
+        cantidades[item["productoId"]] = cantidades.get(item["productoId"], 0) + item["cantidad"]
+
+    lineas = []
+    for producto_id, cantidad in cantidades.items():
+        producto = db["productos"].get(producto_id)
+        if not producto or producto["standId"] != stand_id:
+            raise ErrorDeNegocio("Un producto del carrito ya no existe en este stand.", "PRODUCTO_INVALIDO")
+        if producto["stock"] < cantidad:
+            quedan = producto["stock"]
+            detalle = "Ya no quedan" if quedan == 0 else f"Solo quedan {quedan} de"
+            raise ErrorDeNegocio(f"{detalle} {producto['nombre']}.", "SIN_STOCK", 409)
+        precio = precio_en_lista(producto, lista_id)
+        lineas.append({
+            "productoId": producto_id, "nombre": producto["nombre"], "emoji": producto.get("emoji", ""),
+            "precioUsd": precio, "cantidad": cantidad, "subtotalUsd": r2(precio * cantidad),
+        })
+    return lineas
+
+
+def _validar_pagos(pagos: list[dict]) -> None:
+    referencias = set()
+    for pago in pagos:
+        metodo = buscar_metodo(pago["metodo"])
+        if not metodo:
+            raise ErrorDeNegocio(f"Método de pago desconocido: {pago['metodo']}.", "METODO_INVALIDO")
+        if metodo["moneda"] != pago["moneda"]:
+            raise ErrorDeNegocio(f"{metodo['nombre']} se cobra en {metodo['moneda']}.", "METODO_INVALIDO")
+        if metodo["pideReferencia"]:
+            referencia = "".join(ch for ch in (pago.get("referencia") or "") if ch.isalnum())
+            if len(referencia) < 4:
+                raise ErrorDeNegocio(f"{metodo['nombre']}: escribe el número de referencia.", "FALTA_REFERENCIA")
+            if referencia in referencias:
+                raise ErrorDeNegocio("La misma referencia está dos veces en esta venta.", PAGO_MOVIL_REPETIDO, 409)
+            referencias.add(referencia)
+            pago["referencia"] = referencia
+
+
+def _cuadrar(total_usd: float, tasa: float, pagos: list[dict], vuelto: list[dict]) -> None:
+    pagado = sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos)
+    en_efectivo = sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos if buscar_metodo(p["metodo"])["daVuelto"])
+    devuelto = sum(a_usd(v["monto"], v["moneda"], tasa) for v in vuelto)
+
+    if devuelto > en_efectivo + TOLERANCIA:
+        raise ErrorDeNegocio("Solo el efectivo da vuelto: el vuelto pasa de lo pagado en efectivo.", "VUELTO_INVALIDO")
+    diferencia = pagado - devuelto - total_usd
+    if diferencia < -TOLERANCIA:
+        falta = -diferencia
+        raise ErrorDeNegocio(f"Falta por cobrar {falta:.2f} $ ({a_bs(falta, tasa):.2f} Bs).", "PAGO_NO_CUADRA")
+    if diferencia > TOLERANCIA:
+        raise ErrorDeNegocio(
+            f"Sobran {diferencia:.2f} $ ({a_bs(diferencia, tasa):.2f} Bs): regístralos como vuelto.", "PAGO_NO_CUADRA"
+        )
+
+
+def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = False) -> tuple[dict, bool]:
+    """Guarda la venta. Devuelve (venta, creada). creada=False si ese id ya existía."""
+    obtener_stand(datos["standId"])
+    exigir_acceso_al_stand(usuario, datos["standId"])
+    _validar_pagos(datos["pagos"])
+    ahora = datetime.now(ZONA)
+
+    with almacen.transaccion() as db:
+        existente = db["ventas"].get(datos["id"])
+        if existente:
+            return dict(existente), False
+
+        lista_id = datos.get("listaId") or "base"
+        if lista_id != "base":
+            lista = db["listas"].get(lista_id)
+            if not lista or lista["standId"] != datos["standId"]:
+                lista_id = "base"  # la lista se borró mientras no había internet: precio base
+
+        lineas = _lineas(db, datos["standId"], datos["items"], lista_id)
+        tasa = datos["tasa"]
+        total_usd = r2(sum(l["subtotalUsd"] for l in lineas))
+        _cuadrar(total_usd, tasa, datos["pagos"], datos["vuelto"])
+
+        alertas = []
+        for pago in datos["pagos"]:
+            ref = pago.get("referencia")
+            if pago["metodo"] != "pago_movil" or not ref:
+                continue
+            if ref in db["referencias_pago_movil"]:
+                if not desde_sincronizacion:
+                    raise ErrorDeNegocio(
+                        f"La referencia {ref} ya se usó en otra venta. Pide otro comprobante.", PAGO_MOVIL_REPETIDO, 409
+                    )
+                alertas.append(PAGO_MOVIL_REPETIDO)  # la venta ya se hizo en la calle: se guarda y se avisa
+
+        for linea in lineas:
+            db["productos"][linea["productoId"]]["stock"] -= linea["cantidad"]
+        for pago in datos["pagos"]:
+            if pago["metodo"] == "pago_movil" and pago.get("referencia"):
+                db["referencias_pago_movil"].setdefault(pago["referencia"], datos["id"])
+
+        venta = {
+            "id": datos["id"], "standId": datos["standId"], "vendedorId": usuario["id"],
+            "hechaEn": _cuando(datos.get("hechaEn"), ahora), "recibidaEn": ahora.isoformat(),
+            "tasa": tasa, "listaId": lista_id, "lineas": lineas,
+            "totalUsd": total_usd, "totalBs": a_bs(total_usd, tasa),
+            "pagos": datos["pagos"], "vuelto": datos["vuelto"],
+            "sinConexion": bool(datos.get("sinConexion")), "alertas": alertas,
+        }
+        db["ventas"][venta["id"]] = venta
+        return dict(venta), True
+
+
+def listar(usuario: Usuario, stand_id: str | None, fecha: str | None) -> list[dict]:
+    if usuario["rol"] != "organizador":
+        stand_id = usuario.get("standId")
+    with almacen.leer() as db:
+        ventas = [dict(v) for v in db["ventas"].values()]
+    if stand_id:
+        ventas = [v for v in ventas if v["standId"] == stand_id]
+    if fecha:
+        ventas = [v for v in ventas if dia_de(v) == fecha]
+    return sorted(ventas, key=lambda v: v["hechaEn"], reverse=True)
