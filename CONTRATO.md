@@ -463,3 +463,49 @@ Otros errores: 404 `TARJETA_INVALIDA`, 404 `RECOMPENSA_INVALIDA`, 400 `RECOMPENS
 **QR de la entrada:** `https://hackathon-oficial.vercel.app/pasaporte`.
 **App del visitante:** `https://hackathon-oficial.vercel.app/pasaporte/<llave>` (guardar la llave en
 localStorage; "Agregar a pantalla de inicio" la deja como app). Muestra un QR con su `codigo` para la caja.
+
+## Panel de sincronización (el giro, visto por el organizador)
+
+Cada caja manda un **latido** cada 15 s con cuántas ventas tiene en la cola. El servidor no puede
+saber que una caja perdió el internet (ya no le llega nada), así que lo deduce: **más de 45 s sin
+latido = "sin conexión"**, con las ventas que tenía pendientes en su último latido. Al volver, su
+sincronización la pone al día sola. El interruptor "Simular sin internet" también la marca así
+(el latido manda `simulandoSinInternet: true` aunque haya red), para que la demo se vea al instante.
+
+- `POST /api/ventas/sincronizar` ahora acepta además `dispositivoId` (opcional, el mismo del latido):
+  `{ "dispositivoId": "…", "ventas": [ … ] }`. Respuesta igual que antes.
+- `POST /api/dispositivos/latido` 🔒
+  Body `{ dispositivoId: string (UUID guardado en localStorage), standId, nombre: "Caja de Carmen", pendientes: number, ultimaSincronizacion?: string, simulandoSinInternet?: boolean }`
+  → `{ ok: true, servidorEn, sinConexionTras: 45 }`. Si no hay internet, el latido falla y no pasa nada: se reintenta.
+- `GET /api/dispositivos/estado` 🔒 (el organizador ve todos los stands; el emprendedor, el suyo) →
+```ts
+{
+  generadoEn: string; sinConexionTras: number;
+  total: { stands: number; cajasEnLinea: number; cajasSinConexion: number; pendientes: number; rechazadasHoy: number };
+  stands: {
+    standId: string; nombre: string;
+    estado: "al_dia" | "subiendo" | "sin_conexion" | "sin_cajas";
+    pendientes: number;                // suma de sus cajas
+    ventasHoy: number; ventasSinConexionHoy: number; rechazadasHoy: number;
+    ultimaVentaRecibida: string | null;
+    dispositivos: { dispositivoId: string; nombre: string; usuario: string; estado: "en_linea" | "sin_conexion";
+                    segundosSinLatido: number; pendientes: number; ultimoLatido: string;
+                    ultimaSincronizacion: string | null; simulandoSinInternet: boolean }[];
+  }[];
+  sincronizaciones: {                  // las 20 últimas subidas, la más nueva primero
+    en: string; stand: string; standId: string; dispositivo: string | null; usuario: string;
+    ventas: number; creadas: number; yaExistian: number; rechazadas: number;
+    rechazos: { id: string; codigo: string; error: string }[];
+    vendidasDesde: string; vendidasHasta: string;   // hora en que se hicieron esas ventas sin internet
+  }[];
+}
+```
+
+**Alertas nuevas en los reportes:** `COBRO_DISTINTO` (una venta sin internet se cobró con un precio
+viejo: se acepta y se guarda lo que de verdad se cobró, porque el cliente ya pagó y se fue).
+
+**Otros cambios del backend (sin romper nada):**
+- `pagos` puede ir vacío **solo si el total es 0** (p. ej. un premio de producto que cubre todo).
+- Anular una venta de un pedido del QR devuelve el pedido a `listo` para cobrarlo de nuevo.
+- `POST /pasaporte/premios/:codigo/entregar` solo acepta premios `personalizada` (los demás se canjean en la venta).
+- Una venta rechazada que luego entra con un reintento deja de salir como rechazada.
