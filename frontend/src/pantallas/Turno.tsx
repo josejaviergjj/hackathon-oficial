@@ -3,8 +3,8 @@ import { abrirCaja, cerrarCaja, getCaja, mensajeDeError } from '../api'
 import { aNumero, bs, r2, usd } from '../formato'
 import { useRed } from '../red'
 import type { EstadoCaja, Moneda, PorMoneda, SesionCaja } from '../tipos'
+import { enMoneda } from '../monedas'
 
-const enMoneda = (n: number, m: Moneda) => (m === 'USD' ? usd(n) : bs(n))
 const hora = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 const aMontos = (m: { USD: string; BS: string }): PorMoneda => ({ USD: r2(aNumero(m.USD)), BS: r2(aNumero(m.BS)) })
 

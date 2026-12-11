@@ -3,6 +3,7 @@ import { aUsd, calcularVuelto, deUsd, resumirPagos, TOLERANCIA_USD, validarCobro
 import { aNumero, bs, r2, usd } from '../formato'
 import type { Config, Moneda, Pago, ParteVuelto } from '../tipos'
 import { Icono } from '../iconos'
+import { enMoneda, simbolo } from '../monedas'
 
 interface Props {
   totalUsd: number
@@ -24,7 +25,6 @@ interface ParteEscrita {
   monto: string
 }
 
-const enMoneda = (n: number, m: Moneda) => (m === 'USD' ? usd(n) : bs(n))
 let contador = 0
 
 /** Cobro mixto (varios pagos) y vuelto mixto ($ y Bs). */
@@ -98,7 +98,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
               ))}
             </select>
             <div className="pago__monto">
-              <span className="muted">{m?.moneda === 'USD' ? '$' : 'Bs'}</span>
+              <span className="muted">{simbolo(m?.moneda ?? 'USD')}</span>
               <input
                 inputMode="decimal"
                 placeholder="0,00"

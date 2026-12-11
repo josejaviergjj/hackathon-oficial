@@ -16,6 +16,7 @@ import { PanelPedidos, usePedidos } from './Pedidos'
 import { Recibo } from './Recibo'
 import { Icono } from '../iconos'
 import { Monograma } from '../monograma'
+import { tasasDeLaVenta } from '../monedas'
 
 interface Props {
   standId: string
@@ -116,6 +117,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         vuelto,
         sinConexion: false,
         ...(pedido ? { pedidoId: pedido.id } : {}),
+        ...(tasasDeLaVenta(tasa.bsPorUsd) ? { tasas: tasasDeLaVenta(tasa.bsPorUsd) } : {}),
         ...(tarjeta ? { tarjetaCodigo: tarjeta.codigo } : {}),
         ...(premio ? { recompensaCodigo: premio.codigo } : {}),
       }

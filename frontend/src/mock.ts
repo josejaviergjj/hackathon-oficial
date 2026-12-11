@@ -52,12 +52,14 @@ interface Db {
 }
 
 const CONFIG: Config = {
-  monedas: ['USD', 'BS'],
+  monedas: ['USD', 'BS', 'EUR'],
   metodosPago: [
     { id: 'efectivo_bs', nombre: 'Efectivo Bs', moneda: 'BS', daVuelto: true, pideReferencia: false },
     { id: 'divisas', nombre: 'Divisas ($)', moneda: 'USD', daVuelto: true, pideReferencia: false },
     { id: 'pago_movil', nombre: 'Pago móvil', moneda: 'BS', daVuelto: false, pideReferencia: true },
+    { id: 'euros', nombre: 'Euros (efectivo)', moneda: 'EUR', daVuelto: true, pideReferencia: false },
   ],
+  monedasDetalle: [{ codigo: 'EUR', nombre: 'Euro', simbolo: '€', porUsd: 0.92, decimales: 2 }],
 }
 
 function semilla(): Db {
@@ -193,7 +195,9 @@ function puedeVerStand(u: Usuario, standId: string) {
     throw new Fallo(403, 'SIN_PERMISO', 'Ese stand no es tuyo.')
 }
 
-const enUsd = (monto: number, moneda: string, tasa: number) => (moneda === 'USD' ? monto : monto / tasa)
+const OTRAS: Record<string, number> = { EUR: 0.92 }
+const enUsd = (monto: number, moneda: string, tasa: number) =>
+  moneda === 'USD' ? monto : moneda === 'BS' ? monto / tasa : monto / (OTRAS[moneda] ?? 1)
 
 /** Registra una venta. `porSync` = viene de la cola sin internet. */
 function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { venta: Venta; nueva: boolean } {
@@ -334,8 +338,8 @@ function stockBajoDe(db: Db, standId?: string) {
 
 function resumir(ventas: Venta[]) {
   const porMetodo: MontoPorMetodo[] = []
-  const efectivoEnCaja = { USD: 0, BS: 0 }
-  const vueltoEntregado = { USD: 0, BS: 0 }
+  const efectivoEnCaja: Record<string, number> = { USD: 0, BS: 0 }
+  const vueltoEntregado: Record<string, number> = { USD: 0, BS: 0 }
   const alertas: Alerta[] = []
   for (const v of ventas) {
     for (const p of v.pagos) {
@@ -343,11 +347,11 @@ function resumir(ventas: Venta[]) {
       if (fila) fila.monto = r2(fila.monto + p.monto)
       else porMetodo.push({ metodo: p.metodo, moneda: p.moneda, monto: p.monto })
       if (CONFIG.metodosPago.find((m) => m.id === p.metodo)?.daVuelto)
-        efectivoEnCaja[p.moneda] = r2(efectivoEnCaja[p.moneda] + p.monto)
+        efectivoEnCaja[p.moneda] = r2((efectivoEnCaja[p.moneda] ?? 0) + p.monto)
     }
     for (const q of v.vuelto) {
-      vueltoEntregado[q.moneda] = r2(vueltoEntregado[q.moneda] + q.monto)
-      efectivoEnCaja[q.moneda] = r2(efectivoEnCaja[q.moneda] - q.monto)
+      vueltoEntregado[q.moneda] = r2((vueltoEntregado[q.moneda] ?? 0) + q.monto)
+      efectivoEnCaja[q.moneda] = r2((efectivoEnCaja[q.moneda] ?? 0) - q.monto)
     }
     for (const a of v.alertas) {
       const ref = v.pagos.find((p) => p.referencia)?.referencia ?? ''
@@ -379,7 +383,7 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
 
   if (es('GET', '/health'))
     return ok({ ok: true, datos: { creadosEn: db.creadosEn, origen: db.origen ?? 'semilla', ventas: db.ventas.length } })
-  if (es('GET', '/config')) return ok(CONFIG)
+  if (es('GET', '/config')) return ok({ ...CONFIG, tasas: { USD: 1, BS: db.tasa.bsPorUsd, ...OTRAS } })
   if (es('POST', '/auth/login')) {
     const u = db.usuarios.find((x) => x.usuario === cuerpo?.usuario && x.clave === cuerpo?.clave)
     if (!u) throw new Fallo(401, 'CREDENCIALES', 'Usuario o clave incorrectos.')

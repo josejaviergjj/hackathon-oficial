@@ -3,6 +3,7 @@
 import { bs, r2, usd } from './formato'
 import { precioDe } from './precios'
 import type { Config, Pago, ParteVuelto, Producto, Venta, VentaNueva } from './tipos'
+import { enMoneda } from './monedas'
 
 export interface DatosRecibo {
   id: string
@@ -91,7 +92,7 @@ export function mensajesPasaporte(d: DatosRecibo): string[] {
   ]
 }
 
-const monto = (n: number, moneda: string) => (moneda === 'USD' ? usd(n) : bs(n))
+const monto = enMoneda
 export const nombreMetodo = (config: Config | null, id: string) =>
   config?.metodosPago.find((m) => m.id === id)?.nombre ?? id
 

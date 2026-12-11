@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { getReporteGeneral, getReporteStand, mensajeDeError } from '../api'
 import { bs, diaVenezuela, usd } from '../formato'
 import { useRed } from '../red'
-import type { Alerta, Config, Moneda, MontoPorMetodo, PorMoneda, ReporteGeneral, ReporteStand, StockBajo } from '../tipos'
+import type { Alerta, Config, MontoPorMetodo, PorMoneda, ReporteGeneral, ReporteStand, StockBajo } from '../tipos'
+import { enMoneda } from '../monedas'
 
-const enMoneda = (n: number, m: Moneda) => (m === 'USD' ? usd(n) : bs(n))
 
 function useReporte<T>(cargar: (fecha: string) => Promise<T>, deps: unknown[]) {
   const { enLinea } = useRed()

@@ -1,8 +1,9 @@
 import { bs, usd } from '../formato'
 import { mensajesPasaporte, nombreMetodo, textoRecibo, type DatosRecibo } from '../recibo'
 import type { Config } from '../tipos'
+import { enMoneda } from '../monedas'
 
-const monto = (n: number, moneda: string) => (moneda === 'USD' ? usd(n) : bs(n))
+const monto = enMoneda
 
 /** Recibo digital en una ventana: compartir por WhatsApp o imprimir como ticket. */
 export function Recibo({ datos: d, config, onCerrar }: { datos: DatosRecibo; config: Config | null; onCerrar: () => void }) {
@@ -49,7 +50,7 @@ export function Recibo({ datos: d, config, onCerrar }: { datos: DatosRecibo; con
               <>
                 <div>Vuelto</div>
                 {d.vuelto.map((q, i) => (
-                  <div key={i} className="recibo__fila"><span>{q.moneda === 'USD' ? 'Dólares' : 'Bolívares'}</span><span>{monto(q.monto, q.moneda)}</span></div>
+                  <div key={i} className="recibo__fila"><span>{q.moneda === 'USD' ? 'Dólares' : q.moneda === 'BS' ? 'Bolívares' : q.moneda}</span><span>{monto(q.monto, q.moneda)}</span></div>
                 ))}
               </>
             )}

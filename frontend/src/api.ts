@@ -148,7 +148,8 @@ export interface ResultadoDemo {
   pasaporteDemo?: { codigo: string; llave: string; nombre: string }
 }
 export const cargarDemo = () => request<ResultadoDemo>('POST', '/demo/cargar', { reiniciar: true })
-export const getConfig = () => request<Config>('GET', '/config')
+export const getConfig = (standId?: string | null) =>
+  request<Config>('GET', standId ? `/config?standId=${encodeURIComponent(standId)}` : '/config')
 
 export const login = (usuario: string, clave: string) =>
   request<Sesion>('POST', '/auth/login', { usuario, clave })

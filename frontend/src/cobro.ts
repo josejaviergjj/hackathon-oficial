@@ -7,14 +7,17 @@
 
 import { r2 } from './formato'
 import type { MetodoPago, Moneda, Pago, ParteVuelto } from './tipos'
+import { porUsd } from './monedas'
 
 export const TOLERANCIA_USD = 0.01
 
-export const aUsd = (monto: number, moneda: Moneda, tasa: number): number =>
-  moneda === 'USD' ? monto : tasa > 0 ? monto / tasa : 0
+// `tasa` es la de Bs; las demás monedas usan su porUsd de /config (monedas.ts).
+export const aUsd = (monto: number, moneda: Moneda, tasa: number): number => {
+  const p = porUsd(moneda, tasa)
+  return p > 0 ? monto / p : 0
+}
 
-export const deUsd = (montoUsd: number, moneda: Moneda, tasa: number): number =>
-  r2(moneda === 'USD' ? montoUsd : montoUsd * tasa)
+export const deUsd = (montoUsd: number, moneda: Moneda, tasa: number): number => r2(montoUsd * porUsd(moneda, tasa))
 
 const suma = (xs: { monto: number; moneda: Moneda }[], tasa: number) =>
   xs.reduce((s, x) => s + aUsd(x.monto, x.moneda, tasa), 0)

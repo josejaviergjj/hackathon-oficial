@@ -1,7 +1,8 @@
 // Tipos de la API, copiados de CONTRATO.md. Si el contrato cambia, cambia esto.
 
 export type Rol = 'organizador' | 'emprendedor'
-export type Moneda = 'USD' | 'BS'
+/** "USD", "BS" o cualquier código que cree el organizador ("EUR", "COP"…). */
+export type Moneda = string
 
 export interface Usuario {
   id: string
@@ -74,6 +75,8 @@ export interface VentaNueva {
   vuelto: ParteVuelto[]
   sinConexion: boolean
   pedidoId?: string
+  /** Unidades por 1 $ de cada moneda con que se cobró (se congelan en la venta). */
+  tasas?: Record<string, number>
   /** Código del pasaporte de la feria (PF-XXXX): pone el sello del stand. */
   tarjetaCodigo?: string
   /** Código del premio que se canjea: el backend calcula el descuento. */
@@ -183,6 +186,9 @@ export interface MetodoPago {
 export interface Config {
   monedas: Moneda[]
   metodosPago: MetodoPago[]
+  /** Unidades de cada moneda por 1 $ (USD 1, BS la tasa, EUR 0,92…). */
+  tasas?: Record<string, number>
+  monedasDetalle?: { codigo: string; nombre: string; simbolo: string; porUsd: number; decimales?: number }[]
 }
 
 export interface Sesion {

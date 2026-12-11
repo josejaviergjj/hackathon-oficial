@@ -21,6 +21,7 @@ import { Ventas } from './pantallas/Ventas'
 import { Turno } from './pantallas/Turno'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
+import { setMonedas } from './monedas'
 
 type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general'
 
@@ -115,8 +116,10 @@ function App() {
   // Si no hay internet seguimos con lo guardado: la sesión NO se cierra.
   const refrescar = useCallback(async () => {
     try {
-      const [c, t] = await Promise.all([getConfig(), getTasa()])
+      const standDeSesion = leer<Sesion | null>(CLAVES.sesion, null)?.usuario.standId
+      const [c, t] = await Promise.all([getConfig(standDeSesion), getTasa()])
       guardar(CLAVES.config, c)
+      setMonedas(c)
       guardar(CLAVES.tasa, t)
       setConfig(c)
       setTasa(t)
