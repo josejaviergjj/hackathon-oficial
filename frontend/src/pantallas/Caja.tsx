@@ -126,14 +126,14 @@ export function Caja({ standId, tasa, config }: Props) {
             return (
               <button
                 key={p.id}
-                className={`producto ${enCarrito ? 'producto--elegido' : ''}`}
+                className={`producto-caja ${enCarrito ? 'producto-caja--elegido' : ''}`}
                 disabled={agotado}
                 onClick={() => cambiar(p, 1)}
               >
-                {enCarrito > 0 && <span className="producto__cuenta">{enCarrito}</span>}
-                <span className="producto__emoji">{p.emoji}</span>
-                <span className="producto__nombre">{p.nombre}</span>
-                <span className="producto__precio">{usd(precio)}</span>
+                {enCarrito > 0 && <span className="producto-caja__cuenta">{enCarrito}</span>}
+                <span className="producto-caja__emoji">{p.emoji}</span>
+                <span className="producto-caja__nombre">{p.nombre}</span>
+                <span className="producto-caja__precio">{usd(precio)}</span>
                 <span className="muted pequeno">{bs(r2(precio * bsPorUsd))}</span>
                 <span className={`pequeno ${p.stock <= 3 ? 'aviso' : 'muted'}`}>
                   {p.stock === 0 ? 'Agotado' : `Quedan ${p.stock - enCarrito}`}
