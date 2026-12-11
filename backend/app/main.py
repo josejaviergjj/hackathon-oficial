@@ -16,6 +16,7 @@ from app.modules.caja.router import router as caja_router
 from app.modules.catalogo.router import router as catalogo_router
 from app.modules.catalogo_web.router import router as catalogo_web_router
 from app.modules.config.router import router as config_router
+from app.modules.fidelidad.router import router as fidelidad_router
 from app.modules.pedidos.router import router as pedidos_router
 from app.modules.publico.router import router as publico_router
 from app.modules.reportes.router import router as reportes_router
@@ -52,7 +53,7 @@ def health():
 
 
 for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router, sincronizacion_router, ventas_router,
-               reportes_router, publico_router, catalogo_web_router, caja_router, pedidos_router):
+               reportes_router, publico_router, catalogo_web_router, caja_router, pedidos_router, fidelidad_router):
     api.include_router(modulo)
 
 app.include_router(api)

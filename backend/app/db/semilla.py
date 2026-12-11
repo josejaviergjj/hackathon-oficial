@@ -62,3 +62,47 @@ def sembrar(almacen: Almacen) -> None:
             "logo": "☕", "diseno": {"tema": "cafe", "color": "#7C2D12"},
             "destacados": ["p-torta"], "destacadosTitulo": "Quedan pocas",
         }
+
+        # Programas de fidelidad de ejemplo: una tarjeta de sellos que sube de nivel.
+        from app.modules.fidelidad.opciones import estilo
+        db["programas"]["st-arepas"] = {
+            "standId": "st-arepas", "activo": True, "nombre": "Club de la Arepa",
+            "diseno": {**estilo("kraft")["diseno"], "icono": "logo", "titulo": "Club de la Arepa",
+                       "mensaje": "Cada arepa suma. Llena la tarjeta y sube de nivel.",
+                       "condiciones": "Un sello por compra desde 3 $. Máximo 2 sellos al día."},
+            "reglas": {"sellosPor": "compra", "montoPorSello": 5, "compraMinima": 3, "maximoPorDia": 2},
+            "niveles": [
+                {"id": "n-bronce", "nombre": "Bronce", "sellos": 5, "color": "#B45309",
+                 "recompensa": {"tipo": "producto", "valor": 0, "productoId": "p-malta",
+                                "titulo": "Malta de cortesía", "descripcion": "Para acompañar tu arepa."},
+                 "enElCamino": [{"sello": 3, "recompensa": {"tipo": "descuento_porcentaje", "valor": 10,
+                                 "productoId": None, "titulo": "10 % de descuento", "descripcion": ""}}]},
+                {"id": "n-plata", "nombre": "Plata", "sellos": 8, "color": "#6B7280",
+                 "recompensa": {"tipo": "producto", "valor": 0, "productoId": "p-reina",
+                                "titulo": "Arepa reina pepiada de cortesía", "descripcion": ""},
+                 "enElCamino": []},
+                {"id": "n-oro", "nombre": "Oro", "sellos": 10, "color": "#CA8A04",
+                 "recompensa": {"tipo": "descuento_porcentaje", "valor": 25, "productoId": None,
+                                "titulo": "25 % en tu compra", "descripcion": "Cliente de oro."},
+                 "enElCamino": [{"sello": 5, "recompensa": {"tipo": "personalizada", "valor": 0,
+                                 "productoId": None, "titulo": "Tequeños extra",
+                                 "descripcion": "Una ración de tequeños de la casa."}}]},
+            ],
+            "alTerminar": "repetir_ultimo",
+        }
+        db["programas"]["st-cafe"] = {
+            "standId": "st-cafe", "activo": True, "nombre": "Café frecuente",
+            "diseno": {**estilo("noche")["diseno"], "icono": "taza", "colorSello": "#F59E0B",
+                       "titulo": "Café frecuente", "mensaje": "Un sello por cada 2 $ de compra.",
+                       "condiciones": "Premios para el titular de la tarjeta."},
+            "reglas": {"sellosPor": "monto", "montoPorSello": 2, "compraMinima": 0, "maximoPorDia": None},
+            "niveles": [
+                {"id": "n-1", "nombre": "Tarjeta 1", "sellos": 6, "color": None, "enElCamino": [],
+                 "recompensa": {"tipo": "producto", "valor": 0, "productoId": "p-guayoyo",
+                                "titulo": "Guayoyo de cortesía", "descripcion": ""}},
+                {"id": "n-2", "nombre": "Tarjeta 2", "sellos": 8, "color": None, "enElCamino": [],
+                 "recompensa": {"tipo": "descuento_monto", "valor": 2, "productoId": None,
+                                "titulo": "2 $ de descuento", "descripcion": ""}},
+            ],
+            "alTerminar": "reiniciar",
+        }
