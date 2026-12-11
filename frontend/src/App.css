@@ -720,3 +720,82 @@ a.whatsapp {
     mask: none;
   }
 }
+
+/* ---------- Pedidos del QR ---------- */
+.boton-pedidos--nuevo {
+  border-color: var(--warn);
+  color: var(--warn);
+  font-weight: 700;
+  animation: latido 1s ease-in-out infinite;
+}
+.pedidos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.pedidos > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.pedido {
+  display: grid;
+  gap: 0.4rem;
+  border-left: 4px solid var(--border);
+}
+.pedido--pendiente {
+  border-left-color: var(--warn);
+}
+.pedido--aceptado {
+  border-left-color: var(--accent);
+}
+.pedido--listo {
+  border-left-color: var(--ok);
+}
+.pedido--cobrando {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.pedido__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pedido__numero {
+  font-size: 1.3rem;
+}
+.pedido__cabecera .muted {
+  margin-left: auto;
+}
+.pedido__lineas {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.pedido__nota {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.pedido__pie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.pedido__pie .acciones button {
+  padding: 0.35rem 0.6rem;
+}
+.pedido-en-carrito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+}
+.pedido-en-carrito button {
+  padding: 0.1rem 0.5rem;
+}

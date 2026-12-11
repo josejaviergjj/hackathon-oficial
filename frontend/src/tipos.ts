@@ -106,6 +106,25 @@ export interface EstadoCaja {
   abierta: SesionCaja | null
   cerradas: SesionCaja[]
 }
+export type EstadoPedido = 'pendiente' | 'aceptado' | 'listo' | 'cobrado' | 'cancelado'
+/** Pedido hecho por el comprador desde el catálogo del QR. */
+export interface Pedido {
+  id: string
+  /** Número corto para llamar al cliente, p. ej. "A-007". */
+  numero: string
+  standId: string
+  estado: EstadoPedido
+  cliente: { nombre: string; telefono: string | null }
+  nota: string | null
+  /** Precios del momento del pedido (informativos: vale el de la caja al cobrar). */
+  lineas: LineaVenta[]
+  totalUsd: number
+  totalBs: number
+  creadoEn: string
+  actualizadoEn: string
+  ventaId: string | null
+}
+
 export interface StockBajo {
   productoId: string
   standId: string

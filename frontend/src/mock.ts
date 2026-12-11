@@ -11,6 +11,7 @@ import type {
   Config,
   LineaVenta,
   ListaPrecios,
+  Pedido,
   MontoPorMetodo,
   Producto,
   ReporteGeneral,
@@ -33,6 +34,7 @@ interface Db {
   productos: Producto[]
   ventas: Venta[]
   cajas: Omit<SesionCaja, 'esperado' | 'cantidadVentas'>[]
+  pedidos: Pedido[]
 }
 
 const CONFIG: Config = {
@@ -72,6 +74,7 @@ function semilla(): Db {
     ],
     ventas: [],
     cajas: [],
+    pedidos: [],
   }
 }
 
@@ -169,6 +172,9 @@ function registrarVenta(db: Db, u: Usuario, v: VentaNueva, porSync: boolean): { 
     anulada: null,
   }
   db.ventas.push(venta)
+  const pedido = v.pedidoId ? db.pedidos.find((p) => p.id === v.pedidoId) : undefined
+  if (pedido && pedido.standId === v.standId && !['cobrado', 'cancelado'].includes(pedido.estado))
+    Object.assign(pedido, { estado: 'cobrado', ventaId: venta.id, actualizadoEn: ahoraVenezuela() })
   return { venta, nueva: true }
 }
 
@@ -271,6 +277,40 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
         .filter((p) => p.standId === stand.id)
         .map((p) => ({ id: p.id, nombre: p.nombre, emoji: p.emoji, precioUsd: p.precioUsd, precioBs: r2(p.precioUsd * db.tasa.bsPorUsd), disponible: p.stock > 0 })),
     })
+  }
+
+  if (es('POST', '/publico/stands/:id/pedidos')) {
+    const stand = db.stands.find((s) => s.id === partes[2])
+    if (!stand) throw new Fallo(404, 'NO_ENCONTRADO', 'Stand no existe.')
+    const lineas: LineaVenta[] = (cuerpo?.items ?? []).map((it: { productoId: string; cantidad: number }) => {
+      const p = db.productos.find((x) => x.id === it.productoId && x.standId === stand.id)
+      if (!p) throw new Fallo(404, 'NO_ENCONTRADO', 'Producto no existe.')
+      if (p.stock < it.cantidad) throw new Fallo(409, 'SIN_STOCK', `Ya no quedan ${p.nombre}`)
+      return { productoId: p.id, nombre: p.nombre, precioUsd: p.precioUsd, cantidad: it.cantidad, subtotalUsd: r2(p.precioUsd * it.cantidad) }
+    })
+    const totalUsd = r2(lineas.reduce((s, l) => s + l.subtotalUsd, 0))
+    const n = db.pedidos.filter((p) => p.standId === stand.id).length + 1
+    const pedido: Pedido = {
+      id: `ped-${crypto.randomUUID().slice(0, 8)}`,
+      numero: `${stand.nombre[0].toUpperCase()}-${String(n).padStart(3, '0')}`,
+      standId: stand.id,
+      estado: 'pendiente',
+      cliente: { nombre: String(cuerpo?.cliente?.nombre ?? 'Cliente'), telefono: cuerpo?.cliente?.telefono ?? null },
+      nota: cuerpo?.nota || null,
+      lineas,
+      totalUsd,
+      totalBs: r2(totalUsd * db.tasa.bsPorUsd),
+      creadoEn: ahoraVenezuela(),
+      actualizadoEn: ahoraVenezuela(),
+      ventaId: null,
+    }
+    db.pedidos.push(pedido)
+    return ok(pedido, 201)
+  }
+  if (es('GET', '/publico/pedidos/:id')) {
+    const pedido = db.pedidos.find((p) => p.id === partes[2])
+    if (!pedido) throw new Fallo(404, 'NO_ENCONTRADO', 'Pedido no existe.')
+    return ok(pedido)
   }
 
   // De aquí en adelante, con sesión.
@@ -434,6 +474,25 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     s.diferencia = r.diferencia
     return ok(r)
   }
+  if (es('GET', '/stands/:id/pedidos')) {
+    puedeVerStand(u, partes[1])
+    const estados = params.get('estado')?.split(',')
+    const orden = ['pendiente', 'aceptado', 'listo', 'cobrado', 'cancelado']
+    return ok(
+      db.pedidos
+        .filter((p) => p.standId === partes[1] && (!estados || estados.includes(p.estado)))
+        .sort((a, b) => orden.indexOf(a.estado) - orden.indexOf(b.estado) || a.creadoEn.localeCompare(b.creadoEn)),
+    )
+  }
+  if (es('PATCH', '/pedidos/:id')) {
+    const pedido = db.pedidos.find((p) => p.id === partes[1])
+    if (!pedido) throw new Fallo(404, 'NO_ENCONTRADO', 'Pedido no existe.')
+    puedeVerStand(u, pedido.standId)
+    if (pedido.estado === 'cobrado' || pedido.estado === 'cancelado')
+      throw new Fallo(409, 'PEDIDO_CERRADO', `El pedido ya está ${pedido.estado}.`)
+    Object.assign(pedido, { estado: cuerpo?.estado, actualizadoEn: ahoraVenezuela() })
+    return ok(pedido)
+  }
   if (es('GET', '/ventas')) {
     let ventas = db.ventas.filter((v) => u.rol === 'organizador' || v.standId === u.standId)
     const standId = params.get('standId')
@@ -505,6 +564,7 @@ export async function responderFalso(
   await new Promise((r) => setTimeout(r, 150)) // un poco de latencia, como en la vida real
   const db = leer<Db | null>(CLAVES.mock, null) ?? semilla()
   db.cajas ??= [] // datos guardados antes de existir los turnos de caja
+  db.pedidos ??= []
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
     guardar(CLAVES.mock, db)

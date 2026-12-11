@@ -6,10 +6,11 @@ import { guardarCatalogo, useCola, vender } from '../cola'
 import { useRed } from '../red'
 import { ahoraVenezuela, bs, r2, STOCK_MINIMO, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
-import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
+import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Pedido, Producto, Tasa } from '../tipos'
 import { BotonVerQR } from '../catalogo'
 import { reciboDeLocal, reciboDeVenta, type DatosRecibo } from '../recibo'
 import { Cobro } from './Cobro'
+import { PanelPedidos, usePedidos } from './Pedidos'
 import { Recibo } from './Recibo'
 
 interface Props {
@@ -28,6 +29,10 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
   const [ventaId, setVentaId] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'aviso' | 'error'; texto: string } | null>(null)
   const [recibo, setRecibo] = useState<DatosRecibo | null>(null)
+  /** Pedido del QR que se está cobrando (la venta lleva su pedidoId). */
+  const [pedido, setPedido] = useState<Pedido | null>(null)
+  const [verPedidos, setVerPedidos] = useState(false)
+  const { pedidos, nuevos, limpiarNuevos, recargar: recargarPedidos } = usePedidos(standId)
   const { versionCatalogo } = useCola()
   const { enLinea } = useRed()
 
@@ -69,6 +74,24 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     })
   }
 
+  /** Carga las líneas del pedido en el carrito (sin pasar del stock) y abre el cobro. */
+  function cobrarPedido(p: Pedido) {
+    const nuevo: Record<string, number> = {}
+    const faltan: string[] = []
+    for (const l of p.lineas) {
+      const prod = productos.find((x) => x.id === l.productoId)
+      const cantidad = Math.min(l.cantidad, prod?.stock ?? 0)
+      if (cantidad > 0) nuevo[l.productoId] = cantidad
+      if (cantidad < l.cantidad) faltan.push(`${l.nombre} (pidió ${l.cantidad}, hay ${prod?.stock ?? 0})`)
+    }
+    setCarrito(nuevo)
+    setPedido(p)
+    setListaId('base')
+    setVerPedidos(false)
+    setAviso(faltan.length ? { tipo: 'error', texto: `No alcanza el stock: ${faltan.join(', ')}.` } : null)
+    setVentaId(Object.keys(nuevo).length && !faltan.length ? crypto.randomUUID() : null)
+  }
+
   async function confirmar(pagos: Pago[], vuelto: ParteVuelto[]) {
     if (!ventaId || !tasa) return
     try {
@@ -82,8 +105,11 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         pagos,
         vuelto,
         sinConexion: false,
+        ...(pedido ? { pedidoId: pedido.id } : {}),
       }
       const r = await vender(nueva)
+      setPedido(null)
+      if (r.tipo === 'en_linea') recargarPedidos()
       setRecibo(r.tipo === 'en_linea' ? reciboDeVenta(r.venta, standNombre) : reciboDeLocal(nueva, productos, standNombre))
       setCarrito({})
       setVentaId(null)
@@ -107,7 +133,19 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
       <section>
         <div className="chips">
           <BotonVerQR standId={standId} />
+          <button
+            className={`${verPedidos ? 'activo' : ''} ${nuevos > 0 ? 'boton-pedidos--nuevo' : ''}`}
+            onClick={() => {
+              setVerPedidos((v) => !v)
+              limpiarNuevos()
+            }}
+          >
+            🛎️ Pedidos ({pedidos.length}){nuevos > 0 && ` · ${nuevos} nuevo${nuevos === 1 ? '' : 's'}`}
+          </button>
         </div>
+        {verPedidos && (
+          <PanelPedidos pedidos={pedidos} cobrandoId={pedido?.id ?? null} onCobrar={cobrarPedido} onCambio={recargarPedidos} />
+        )}
         {listas.length > 1 && (
           <div className="chips">
             <span className="muted pequeno">Lista de precios:</span>
@@ -152,6 +190,22 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
 
       <aside className="tarjeta carrito">
         <h2>Carrito</h2>
+        {pedido && (
+          <div className="pedido-en-carrito">
+            <span>🛎️ Pedido <strong>{pedido.numero}</strong> · {pedido.cliente.nombre}</span>
+            <button
+              aria-label="Dejar de cobrar este pedido"
+              onClick={() => {
+                setPedido(null)
+                setCarrito({})
+                setVentaId(null)
+              }}
+            >
+              ✕
+            </button>
+            {pedido.nota && <span className="pequeno">📝 {pedido.nota}</span>}
+          </div>
+        )}
         {items.length === 0 && <p className="muted">Toca un producto para agregarlo.</p>}
         {items.map((it) => {
           const p = productos.find((x) => x.id === it.productoId)

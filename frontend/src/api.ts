@@ -9,6 +9,7 @@ import type {
   Config,
   EstadoCaja,
   ListaPrecios,
+  Pedido,
   PorMoneda,
   Producto,
   ReporteGeneral,
@@ -160,6 +161,11 @@ export const abrirCaja = (standId: string, fondo: PorMoneda) =>
   request<SesionCaja>('POST', `/stands/${standId}/caja/abrir`, { fondo })
 export const cerrarCaja = (standId: string, contado: PorMoneda, nota: string | null) =>
   request<SesionCaja>('POST', `/stands/${standId}/caja/cerrar`, { contado, nota })
+
+export const getPedidos = (standId: string, estados: Pedido['estado'][]) =>
+  request<Pedido[]>('GET', `/stands/${standId}/pedidos?estado=${estados.join(',')}`)
+export const cambiarEstadoPedido = (id: string, estado: 'aceptado' | 'listo' | 'cancelado') =>
+  request<Pedido>('PATCH', `/pedidos/${id}`, { estado })
 
 export const getVentas = (filtro: { standId?: string; fecha?: string } = {}) =>
   request<Venta[]>('GET', `/ventas?${new URLSearchParams(filtro)}`)

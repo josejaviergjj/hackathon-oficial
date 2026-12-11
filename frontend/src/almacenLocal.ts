@@ -9,6 +9,7 @@ export const CLAVES = {
   listas: (standId: string) => `caja.listas.${standId}`,
   stand: (standId: string) => `caja.stand.${standId}`,
   ventasDelDia: (standId: string) => `caja.ventas.${standId}`,
+  pedidos: (standId: string) => `caja.pedidos.${standId}`,
   cola: 'caja.cola',
   rechazadas: 'caja.rechazadas',
   simularSinInternet: 'caja.simularSinInternet',
