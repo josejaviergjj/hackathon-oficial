@@ -22,8 +22,8 @@ import '../catalogo/editor.css'
 import '../catalogo/catalogo.css'
 
 const NOMBRES: Record<string, string> = {
-  logo: 'Logo del stand', check: 'Check ✔', x: 'Equis ✖', estrella: 'Estrella ★', corazon: 'Corazón ♥',
-  taza: 'Taza ☕', circulo: 'Círculo ●', diamante: 'Diamante ◆', rayo: 'Rayo ⚡', regalo: 'Regalo 🎁', numero: 'Número',
+  logo: 'Logo del stand', check: 'Check', x: 'Equis', estrella: 'Estrella', corazon: 'Corazón',
+  taza: 'Taza', circulo: 'Círculo', diamante: 'Diamante', rayo: 'Rayo', regalo: 'Regalo', numero: 'Número',
   punteado: 'Punteado', tenue: 'Tenue', cuadrado: 'Cuadrado', redondeado: 'Redondeado',
   pequena: 'Pequeña', mediana: 'Mediana', grande: 'Grande',
   descuento_porcentaje: '% de descuento', descuento_monto: '$ de descuento', producto: 'Producto gratis',
@@ -173,7 +173,7 @@ export default function PanelPasaporte() {
             <label className="mc__check"><input type="checkbox" checked={b.diseno.inclinar}
               onChange={(e) => diseno({ inclinar: e.target.checked })} /> Sellos inclinados, como de tinta</label>
             <label className="mc__check"><input type="checkbox" checked={b.diseno.marcarPremios}
-              onChange={(e) => diseno({ marcarPremios: e.target.checked })} /> Marcar con 🎁 las casillas con premio</label>
+              onChange={(e) => diseno({ marcarPremios: e.target.checked })} /> Marcar las casillas con premio</label>
           </fieldset>
 
           <fieldset>
@@ -253,7 +253,7 @@ export default function PanelPasaporte() {
           <p className="mc__ayuda">Vista previa</p>
           {primerNivel && (
             <Tarjeta diseno={b.diseno} nivel={primerNivel} sellos={Math.min(1, primerNivel.sellos)}
-              logos={['🫓']} subtitulo={`${primerNivel.nombre} · 1 de ${primerNivel.sellos}`} />
+              nombres={['Arepas Doña Carmen']} subtitulo={`${primerNivel.nombre} · 1 de ${primerNivel.sellos}`} />
           )}
 
           <div className="pp-caja">
@@ -265,7 +265,7 @@ export default function PanelPasaporte() {
                   <span><strong>{m.cliente.nombre}</strong> <span className="mc__ayuda">{m.codigo}</span></span>
                   <span className="mc__ayuda">
                     {m.terminado ? 'Completo' : `${m.nivel.nombre} ${m.sellos}/${m.nivel.sellos}`}
-                    {m.premios.some((x) => !x.canjeadoEn) && ' · 🎁'}
+                    {m.premios.some((x) => !x.canjeadoEn) && ' · con premio'}
                   </span>
                 </li>
               ))}

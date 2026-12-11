@@ -283,3 +283,48 @@
   opacity: 0.5;
   filter: grayscale(1);
 }
+
+
+/* Sellos dibujados en SVG (sin emojis) */
+.pp-icono {
+  width: 56%;
+  height: 56%;
+}
+.pp-casilla__premio {
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--pp-fondo);
+  color: var(--pp-sello);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+.pp-casilla__premio .pp-icono {
+  width: 72%;
+  height: 72%;
+}
+.pp-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.pp-iniciales {
+  font-size: 0.72em;
+  letter-spacing: 0.02em;
+}
+.pp-stand__logo {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -0.35em;
+}
+.pp-stand__logo--iniciales {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.62rem;
+  font-weight: 750;
+}

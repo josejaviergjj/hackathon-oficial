@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { CLAVE_LLAVE, getMiPasaporte, type PasaporteDelVisitante } from './api'
 import { Tarjeta } from './Tarjeta'
 import './pasaporte.css'
+import { LogoStand } from './SelloIcono'
 
 export default function MiPasaporte({ llave }: { llave: string }) {
   const [p, setP] = useState<PasaporteDelVisitante | null>(null)
@@ -49,6 +50,7 @@ export default function MiPasaporte({ llave }: { llave: string }) {
 
       <Tarjeta diseno={d} nivel={p.nivel} sellos={p.sellos}
         logos={p.standsSellados.map((s) => s.logo)}
+        nombres={p.standsSellados.map((s) => s.nombre)}
         subtitulo={`${p.sellos} de ${p.nivel.sellos} sellos`} />
 
       <div className="pp-barra" aria-label="Niveles">
@@ -75,7 +77,7 @@ export default function MiPasaporte({ llave }: { llave: string }) {
 
       {disponibles.length > 0 && (
         <section>
-          <h2>🎁 Tus premios</h2>
+          <h2>Tus premios</h2>
           <ul className="pp-premios">
             {disponibles.map((x) => (
               <li key={x.codigo} className="pp-premio">
@@ -107,7 +109,7 @@ export default function MiPasaporte({ llave }: { llave: string }) {
           <h2>Stands visitados en este nivel</h2>
           <div className="pp-stands">
             {p.standsSellados.map((s, i) => (
-              <span key={`${s.standId}-${i}`} className="pp-stand">{s.logo} {s.nombre}</span>
+              <span key={`${s.standId}-${i}`} className="pp-stand"><LogoStand logo={s.logo} nombre={s.nombre} /> {s.nombre}</span>
             ))}
           </div>
         </section>

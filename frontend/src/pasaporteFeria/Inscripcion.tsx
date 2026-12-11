@@ -11,6 +11,7 @@ import {
 } from './api'
 import { Tarjeta } from './Tarjeta'
 import './pasaporte.css'
+import { LogoStand } from './SelloIcono'
 
 const irAMiPasaporte = (llave: string) => {
   localStorage.setItem(CLAVE_LLAVE, llave)
@@ -108,7 +109,7 @@ export default function Inscripcion() {
               <div>
                 <strong>{n.nombre}</strong> · {n.sellos} sellos → {n.recompensa.titulo}
                 {n.enElCamino.map((e) => (
-                  <div key={e.sello} className="pp-suave">🎁 Sello {e.sello}: {e.recompensa.titulo}</div>
+                  <div key={e.sello} className="pp-suave">Premio en el sello {e.sello}: {e.recompensa.titulo}</div>
                 ))}
               </div>
             </li>
@@ -121,7 +122,7 @@ export default function Inscripcion() {
           <h2>Stands participantes</h2>
           <div className="pp-stands">
             {stands.map((s) => (
-              <span key={s.id} className="pp-stand">{s.logo} {s.nombre}</span>
+              <span key={s.id} className="pp-stand"><LogoStand logo={s.logo} nombre={s.nombre} /> {s.nombre}</span>
             ))}
           </div>
         </section>
