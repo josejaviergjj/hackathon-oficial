@@ -7,6 +7,7 @@ import { useRed } from '../red'
 import { bs, r2, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
 import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Producto, Tasa } from '../tipos'
+import { BotonVerQR } from '../catalogo'
 import { Cobro } from './Cobro'
 
 interface Props {
@@ -98,6 +99,9 @@ export function Caja({ standId, tasa, config }: Props) {
   return (
     <div className="caja">
       <section>
+        <div className="chips">
+          <BotonVerQR standId={standId} />
+        </div>
         {listas.length > 1 && (
           <div className="chips">
             <span className="muted pequeno">Lista de precios:</span>

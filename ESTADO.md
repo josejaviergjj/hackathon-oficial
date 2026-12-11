@@ -27,3 +27,4 @@ Una línea por avance, al final del archivo. Formato:
 - [12:26] [back] contrato: catálogo web personalizable por stand (temas, color, letra, esquinas, destacados, ocultos, lista de precios, WhatsApp). Ver Issue nuevo para el front.
 - [12:26] [front] #7 listo: inventario (crear/editar precio y stock/borrar + listas de precios), tasa (manual o automática BCV), stands (ver/crear) y reportes del día por stand y general con efectivo en caja, vuelto y alertas de pago móvil repetido.
 - [12:32] [back] contrato: caja (apertura/cierre), stock bajo, anular venta y pedidos desde el QR. Issues nuevos para Diego y Charlin.
+- [12:32] [front] #10 listo: /c/<standId> abre el catálogo público de Charlin y la caja tiene el botón Ver QR. Probado contra el backend real de Render (login, caja, listas, tasa BCV): sin datos falsos funciona.
