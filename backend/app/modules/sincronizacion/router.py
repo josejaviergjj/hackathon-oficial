@@ -9,4 +9,4 @@ router = APIRouter(prefix="/ventas", tags=["sin internet"])
 
 @router.post("/sincronizar")
 def sincronizar(lote: LoteIn, usuario: Usuario = Depends(usuario_actual)):
-    return service.sincronizar(usuario, [v.model_dump() for v in lote.ventas], lote.dispositivoId)
+    return service.sincronizar(usuario, lote.ventas, lote.dispositivoId)

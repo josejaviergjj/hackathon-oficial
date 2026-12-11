@@ -27,13 +27,31 @@ from app.core.config import ZONA
 from app.core.deps import Usuario
 from app.core.errores import ErrorDeNegocio
 from app.db.almacen import almacen
+from pydantic import ValidationError
+
 from app.modules.ventas import service as ventas
+from app.modules.ventas.schemas import VentaNueva
 
 
 def sincronizar(usuario: Usuario, lote: list[dict], dispositivo_id: str | None = None) -> dict:
     resultados = []
     stands = set()
-    for datos in sorted(lote, key=lambda v: v.get("hechaEn") or ""):
+    validas = []
+    for crudo in lote:
+        try:
+            validas.append(VentaNueva.model_validate(crudo).model_dump())
+        except ValidationError as error:
+            # Una venta con un dato malo (p. ej. una referencia larguísima) no
+            # debe atascar la cola: sale rechazada y las demás siguen.
+            campo = ".".join(str(p) for p in error.errors()[0]["loc"])
+            venta_id = str(crudo.get("id") or "") if isinstance(crudo, dict) else ""
+            resultados.append({"id": venta_id, "estado": "rechazada", "codigo": "DATOS_INVALIDOS",
+                               "error": f"Dato inválido en '{campo}': {error.errors()[0]['msg']}"})
+            stand = crudo.get("standId") if isinstance(crudo, dict) else None
+            if venta_id and isinstance(stand, str) and (usuario["rol"] == "organizador" or stand == usuario.get("standId")):
+                _anotar_rechazada(usuario, {**crudo, "id": venta_id, "standId": stand},
+                                  ErrorDeNegocio(resultados[-1]["error"], "DATOS_INVALIDOS"))
+    for datos in sorted(validas, key=lambda v: str(v.get("hechaEn") or "")):
         datos["sinConexion"] = True
         stands.add(datos["standId"])
         try:
@@ -43,8 +61,8 @@ def sincronizar(usuario: Usuario, lote: list[dict], dispositivo_id: str | None =
             resultados.append({"id": datos["id"], "estado": "rechazada", "codigo": error.codigo, "error": error.mensaje})
             _anotar_rechazada(usuario, datos, error)
 
-    if lote:
-        _anotar_sincronizacion(usuario, dispositivo_id, lote, resultados)
+    if validas:
+        _anotar_sincronizacion(usuario, dispositivo_id, validas, resultados)
 
     with almacen.leer() as db:
         if usuario["rol"] != "organizador":
