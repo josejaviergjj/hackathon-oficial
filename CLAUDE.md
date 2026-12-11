@@ -20,7 +20,7 @@ Por definir.
 |---|---|---|
 | Frontend | Diego (`diegobautista2c-collab`) | `/frontend` |
 | Backend + capitán | José Javier (`josejaviergjj`) | `/backend` |
-| Integrador / demo | Charlin (`charlincharlin`) | `CONTRATO.md`, `/shared`, deploy, `/docs`, presentación |
+| Integrador / demo + ponente | Charlin (`charlincharlin`) | `CONTRATO.md`, `/shared`, deploy, `/docs`, presentación |
 
 El capitán (José Javier) decide cuando haya dudas de alcance o prioridades.
 
