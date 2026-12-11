@@ -95,3 +95,16 @@ Hacerla **antes** de la demo, en la URL pública. El producto preparado para est
 
 > Después de la prueba la torta queda sin stock: para la demo, subirle el stock
 > (PATCH del producto) o reiniciar los datos del backend.
+
+## Cómo usamos la IA (5 puntos)
+
+- **Cada uno con su asistente (Claude Code)**, trabajando en el mismo repo.
+- **El repo es la memoria compartida:** `CLAUDE.md` (reglas y roles), `CONTRATO.md`
+  (la API exacta) y `ESTADO.md` (qué está hecho). Así los tres asistentes saben lo mismo.
+- **Contrato primero:** el frontend programó contra el contrato con datos falsos mientras
+  el backend lo implementaba, sin esperarse.
+- **Tareas como GitHub Issues** con etiqueta por rol; cada asistente solo toca sus carpetas.
+- **Hooks** que avisan "cambios nuevos de tu equipo" y piden `git pull --rebase` antes de seguir.
+- **Nosotros decidimos, la IA ejecuta:** las reglas de dinero, el diseño del modo sin internet
+  y el alcance los decidió el equipo (el capitán en caso de duda); la IA escribió código y
+  documentación que revisamos y probamos.
