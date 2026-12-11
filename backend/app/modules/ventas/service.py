@@ -22,6 +22,14 @@ más 25 Bs de vuelto:
 Solo el efectivo da vuelto: el vuelto no puede pasar de lo pagado en efectivo.
 
 ═══════════════════════════════════════════════════════════════════════════════
+ VARIAS MONEDAS
+═══════════════════════════════════════════════════════════════════════════════
+Se puede cobrar y dar vuelto en cualquier moneda configurada (EUR, COP…). La
+venta congela en `tasas` cuántas unidades por 1 $ valía cada moneda activa (y
+las que se usaron), así el reporte de hoy no cambia si mañana cambia el euro.
+Ejemplo: 7,50 $ pagados con 10 € (tasa 0,92 → 10,87 $), vuelto 3 $ y 1.480 COP.
+
+═══════════════════════════════════════════════════════════════════════════════
  UNA SOLA VEZ (para el modo sin internet)
 ═══════════════════════════════════════════════════════════════════════════════
 El `id` lo crea el dispositivo al vender. Si la misma venta llega dos veces
@@ -41,6 +49,7 @@ from app.core.errores import ErrorDeNegocio
 from app.db.almacen import almacen
 from app.modules.catalogo.service import precio_en_lista
 from app.modules.config.service import metodo as buscar_metodo
+from app.modules.monedas.service import todas_las_monedas, todos_los_metodos
 from app.modules.pasaporte import service as pasaporte
 from app.modules.stands.service import obtener as obtener_stand
 
@@ -89,15 +98,47 @@ def _lineas(db: dict, stand_id: str, items: list[dict], lista_id: str | None) ->
     return lineas
 
 
-def _validar_pagos(pagos: list[dict]) -> None:
+def _tasas_de_la_venta(db: dict, datos: dict) -> dict[str, float]:
+    """Unidades por 1 $ de cada moneda, congeladas en la venta: las que mandó la caja mandan."""
+    monedas = todas_las_monedas(db)
+    usadas = {p["moneda"] for p in datos["pagos"]} | {v["moneda"] for v in datos["vuelto"]}
+    enviadas = {str(k).strip().upper(): float(v) for k, v in (datos.get("tasas") or {}).items()
+                if isinstance(v, (int, float)) and v > 0}
+    tasas = {}
+    for codigo in sorted({c for c, m in monedas.items() if m["activa"]} | usadas):
+        if codigo in enviadas:
+            tasas[codigo] = enviadas[codigo]
+        elif codigo in monedas:
+            tasas[codigo] = monedas[codigo]["porUsd"]
+        else:
+            raise ErrorDeNegocio(f"La moneda {codigo} no está configurada.", "MONEDA_INVALIDA")
+    tasas["USD"] = 1.0
+    tasas["BS"] = datos["tasa"]
+    return tasas
+
+
+def _validar_pagos(db: dict, datos: dict, desde_sincronizacion: bool) -> None:
+    pagos = datos["pagos"]
+    metodos = todos_los_metodos(db)
+    monedas = todas_las_monedas(db)
+    for parte in datos["vuelto"]:
+        moneda = monedas.get(parte["moneda"])
+        if not moneda or (not moneda["activa"] and not desde_sincronizacion):
+            raise ErrorDeNegocio(f"No se puede dar vuelto en {parte['moneda']}: no es una moneda activa.",
+                                 "MONEDA_INVALIDA")
     referencias = set()
     for pago in pagos:
-        metodo = buscar_metodo(pago["metodo"])
-        if not metodo:
+        metodo = metodos.get(pago["metodo"])
+        if not metodo or metodo["standId"] not in (None, datos["standId"]):
             raise ErrorDeNegocio(f"Método de pago desconocido: {pago['metodo']}.", "METODO_INVALIDO")
         if metodo["moneda"] != pago["moneda"]:
             raise ErrorDeNegocio(f"{metodo['nombre']} se cobra en {metodo['moneda']}.", "METODO_INVALIDO")
-        if metodo["pideReferencia"]:
+        # Sin internet la caja cobró con lo que tenía: un método desactivado después se acepta igual.
+        if not desde_sincronizacion and (not metodo["activo"] or not monedas[metodo["moneda"]]["activa"]):
+            raise ErrorDeNegocio(f"{metodo['nombre']} está desactivado.", "METODO_INVALIDO")
+        if not metodo["pideReferencia"]:
+            pago["referencia"] = None
+        else:
             referencia = "".join(ch for ch in (pago.get("referencia") or "") if ch.isalnum())
             if len(referencia) < 4:
                 raise ErrorDeNegocio(f"{metodo['nombre']}: escribe el número de referencia.", "FALTA_REFERENCIA")
@@ -107,13 +148,13 @@ def _validar_pagos(pagos: list[dict]) -> None:
             pago["referencia"] = referencia
 
 
-def _cobrado(tasa: float, pagos: list[dict], vuelto: list[dict]) -> float:
+def _cobrado(tasa: dict[str, float], pagos: list[dict], vuelto: list[dict]) -> float:
     """Lo que de verdad entró: pagos − vuelto, en $."""
     return (sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos)
             - sum(a_usd(v["monto"], v["moneda"], tasa) for v in vuelto))
 
 
-def _cuadrar(total_usd: float, tasa: float, pagos: list[dict], vuelto: list[dict]) -> None:
+def _cuadrar(total_usd: float, tasa: dict[str, float], pagos: list[dict], vuelto: list[dict]) -> None:
     en_efectivo = sum(a_usd(p["monto"], p["moneda"], tasa) for p in pagos if buscar_metodo(p["metodo"])["daVuelto"])
     devuelto = sum(a_usd(v["monto"], v["moneda"], tasa) for v in vuelto)
 
@@ -122,10 +163,10 @@ def _cuadrar(total_usd: float, tasa: float, pagos: list[dict], vuelto: list[dict
     diferencia = r2(_cobrado(tasa, pagos, vuelto) - total_usd)  # r2: que 0,01 exacto entre en la tolerancia
     if diferencia < -TOLERANCIA:
         falta = -diferencia
-        raise ErrorDeNegocio(f"Falta por cobrar {falta:.2f} $ ({a_bs(falta, tasa):.2f} Bs).", "PAGO_NO_CUADRA")
+        raise ErrorDeNegocio(f"Falta por cobrar {falta:.2f} $ ({a_bs(falta, tasa['BS']):.2f} Bs).", "PAGO_NO_CUADRA")
     if diferencia > TOLERANCIA:
         raise ErrorDeNegocio(
-            f"Sobran {diferencia:.2f} $ ({a_bs(diferencia, tasa):.2f} Bs): regístralos como vuelto.", "PAGO_NO_CUADRA"
+            f"Sobran {diferencia:.2f} $ ({a_bs(diferencia, tasa['BS']):.2f} Bs): regístralos como vuelto.", "PAGO_NO_CUADRA"
         )
 
 
@@ -133,13 +174,13 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
     """Guarda la venta. Devuelve (venta, creada). creada=False si ese id ya existía."""
     obtener_stand(datos["standId"])
     exigir_acceso_al_stand(usuario, datos["standId"])
-    _validar_pagos(datos["pagos"])
     ahora = datetime.now(ZONA)
 
     with almacen.transaccion() as db:
         existente = db["ventas"].get(datos["id"])
         if existente:
             return dict(existente), False
+        _validar_pagos(db, datos, desde_sincronizacion)
 
         lista_id = datos.get("listaId") or "base"
         if lista_id != "base":
@@ -151,23 +192,24 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
         tarjeta, premio, alertas = pasaporte.preparar_venta(
             db, datos["standId"], datos.get("tarjetaCodigo"), datos.get("recompensaCodigo"), desde_sincronizacion)
         tasa = datos["tasa"]
+        tasas = _tasas_de_la_venta(db, datos)
         subtotal_usd = r2(sum(l["subtotalUsd"] for l in lineas))
         descuento_usd = r2(pasaporte.descuento_de(premio, lineas, subtotal_usd))
         total_usd = r2(subtotal_usd - descuento_usd)
         try:
-            _cuadrar(total_usd, tasa, datos["pagos"], datos["vuelto"])
+            _cuadrar(total_usd, tasas, datos["pagos"], datos["vuelto"])
         except ErrorDeNegocio as error:
             # Sin internet la caja cobró con los precios que tenía guardados. Si el
             # precio cambió (o se borró la lista) mientras tanto, el cliente ya pagó
             # y se fue: se guarda lo que de verdad se cobró y se avisa al organizador.
             if not desde_sincronizacion or error.codigo != "PAGO_NO_CUADRA":
                 raise
-            total_usd = r2(_cobrado(tasa, datos["pagos"], datos["vuelto"]))
+            total_usd = r2(_cobrado(tasas, datos["pagos"], datos["vuelto"]))
             alertas.append("COBRO_DISTINTO")
 
         for pago in datos["pagos"]:
             ref = pago.get("referencia")
-            if pago["metodo"] != "pago_movil" or not ref:
+            if not ref:  # solo los métodos que piden referencia la conservan
                 continue
             if ref in db["referencias_pago_movil"]:
                 if not desde_sincronizacion:
@@ -179,13 +221,13 @@ def registrar(usuario: Usuario, datos: dict, *, desde_sincronizacion: bool = Fal
         for linea in lineas:
             db["productos"][linea["productoId"]]["stock"] -= linea["cantidad"]
         for pago in datos["pagos"]:
-            if pago["metodo"] == "pago_movil" and pago.get("referencia"):
+            if pago.get("referencia"):
                 db["referencias_pago_movil"].setdefault(pago["referencia"], datos["id"])
 
         venta = {
             "id": datos["id"], "standId": datos["standId"], "vendedorId": usuario["id"],
             "hechaEn": _cuando(datos.get("hechaEn"), ahora), "recibidaEn": ahora.isoformat(),
-            "tasa": tasa, "listaId": lista_id, "lineas": lineas,
+            "tasa": tasa, "tasas": tasas, "listaId": lista_id, "lineas": lineas,
             "subtotalUsd": subtotal_usd, "descuentoUsd": descuento_usd,
             "tarjetaCodigo": tarjeta["codigo"] if tarjeta else None,
             "recompensaCodigo": premio["codigo"] if premio else None,

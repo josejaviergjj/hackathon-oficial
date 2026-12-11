@@ -1,8 +1,8 @@
 """
 Reglas de dinero (las mismas que en CONTRATO.md).
 
-Todo se lleva en USD; un monto en Bs pasa a USD dividiendo entre la tasa de la
-venta. La cuenta que siempre debe cerrar:
+Todo se lleva en USD; un monto en otra moneda pasa a USD dividiendo entre su
+tasa (unidades por 1 $) congelada en la venta. La cuenta que siempre debe cerrar:
 
     Σ pagos (USD) − Σ vuelto (USD) = total (USD)   ± TOLERANCIA
 """
@@ -17,8 +17,13 @@ def r2(valor: float) -> float:
     return float(Decimal(str(valor)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-def a_usd(monto: float, moneda: str, tasa: float) -> float:
-    return monto if moneda == "USD" else monto / tasa
+def a_usd(monto: float, moneda: str, tasas: dict[str, float] | float) -> float:
+    """`tasas` = unidades por 1 $ de cada moneda. Un número solo es la tasa del bolívar (ventas viejas)."""
+    if moneda == "USD":
+        return monto
+    if not isinstance(tasas, dict):
+        return monto / tasas
+    return monto / tasas[moneda]
 
 
 def a_bs(monto_usd: float, tasa: float) -> float:
