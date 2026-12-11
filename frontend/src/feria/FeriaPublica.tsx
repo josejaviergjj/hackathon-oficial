@@ -54,7 +54,7 @@ export default function FeriaPublica() {
     return () => clearInterval(t)
   }, [misPedidos])
 
-  const productos = datos?.productos ?? []
+  const productos = useMemo(() => datos?.productos ?? [], [datos])
   const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos])
   const encontrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
