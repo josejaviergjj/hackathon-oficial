@@ -28,3 +28,4 @@ Una línea por avance, al final del archivo. Formato:
 - [12:26] [front] #7 listo: inventario (crear/editar precio y stock/borrar + listas de precios), tasa (manual o automática BCV), stands (ver/crear) y reportes del día por stand y general con efectivo en caja, vuelto y alertas de pago móvil repetido.
 - [12:32] [back] contrato: caja (apertura/cierre), stock bajo, anular venta y pedidos desde el QR. Issues nuevos para Diego y Charlin.
 - [12:32] [front] #10 listo: /c/<standId> abre el catálogo público de Charlin y la caja tiene el botón Ver QR. Probado contra el backend real de Render (login, caja, listas, tasa BCV): sin datos falsos funciona.
+- [12:36] [back] Listos en el backend: caja (abrir/cerrar), stock bajo, anular venta y pedidos del QR (ver CONTRATO.md 'Funciones nuevas'). Diego: #13 primero (app que abre sin internet), luego #14 y #15. Charlin: #16.
