@@ -40,7 +40,7 @@ URL: **https://hackathon-oficial.vercel.app** · usuarios de prueba: `admin`, `a
 | 6 | 1:15 | Activo **"Simular sin internet"** | "Ahora se fue el internet, como pasa en cualquier feria." |
 | 7 | 1:20 | Vendo 2 Tequeños sin conexión; se ve en la **cola de pendientes** y el stock baja | "Sigo vendiendo. La venta queda guardada en el teléfono y el stock baja aquí mismo." |
 | 8 | 1:40 | Desactivo el interruptor → **sincroniza** → la venta pasa a "creada" | "Volvió la conexión y se subió sola. Si llega dos veces, se guarda una sola: cada venta tiene su propio id." |
-| 9 | 1:55 | Muestro el **QR** del stand y lo abro en el móvil (`/c/st-arepas`) | "El comprador escanea y ve el catálogo con precios en $ y Bs." |
+| 9 | 1:50 | Pulso **Ver QR**, lo escaneo con mi teléfono, agrego una arepa y **"Pedir al stand"** → sale el número (A-00X) y el pedido aparece en la caja de la laptop | "El comprador escanea, ve el catálogo con el diseño del stand y pide desde su teléfono. Le llega a la caja y él ve su número y cuándo está listo." |
 | 10 | 2:00 | Entro como `admin` → **reporte general** | "Y la organizadora ve el total del día por stand, por método de pago, el efectivo en caja y las ventas hechas sin internet." |
 
 **Momento wow:** paso 8 — cortar, vender y sincronizar sin duplicar.
@@ -51,7 +51,7 @@ URL: **https://hackathon-oficial.vercel.app** · usuarios de prueba: `admin`, `a
 |---|---|---|
 | Diego | Frontend | Caja, cobro mixto, modo sin internet, reportes |
 | José Javier | Backend + capitán | API en FastAPI, tasa BCV, ventas idempotentes, sincronización |
-| Charlin | Integración, deploy y presentación | Contrato, deploy, catálogo público por QR, demo |
+| Charlin | Integración, deploy y presentación | Deploy, catálogo del QR personalizable con pedidos al stand, editor "Mi catálogo", prueba del giro y demo |
 
 > "Caja de feria hace que cada emprendedor cobre en cualquier moneda, con o sin
 > internet, sin perder una venta. Gracias."
