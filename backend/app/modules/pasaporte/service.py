@@ -10,7 +10,7 @@ stand). Al llenar el pasaporte gana un premio y pasa al siguiente nivel:
 "Explorador" (2 stands) → "Viajero" (3 stands) → …
 
 Al organizador le sirve porque mueve a la gente entre los stands: el visitante
-de las arepas va a probar el café para completar su pasaporte.
+de los muñecos tejidos va a probar las galletas para completar su pasaporte.
 
 ═══════════════════════════════════════════════════════════════════════════════
  LAS PIEZAS

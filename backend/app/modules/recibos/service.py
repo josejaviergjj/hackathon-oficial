@@ -6,18 +6,18 @@ El recibo de una venta, con diseño: no un texto plano.
 ═══════════════════════════════════════════════════════════════════════════════
 
     ┌──────────────────────────────────────────────────────┐
-    │ [logo]                       AREPAS DOÑA CARMEN      │  ← encabezado del stand
-    │                      Las arepas de la abuela…        │
+    │ [logo]                              SUGAR BLOOM      │  ← encabezado del stand
+    │                      Galletas decoradas y marquesas  │
     │                      WhatsApp · Instagram            │
     │ ┌ RECIBO DE VENTA N.° 3F9A2C ───── FECHA ──────────┐ │  ← recuadro
-    │ │ ATENDIÓ: Carmen      TASA: 939,32 Bs/$           │ │
+    │ │ ATENDIÓ: Sugar Bloom  TASA: 939,32 Bs/$          │ │
     │ └──────────────────────────────────────────────────┘ │
     │ ┌ CANT. │ DESCRIPCIÓN       │ PRECIO │ TOTAL ──────┐ │  ← tabla, cabecera sombreada
-    │ │ 2     │ Tequeños (6)      │ 2,50 $ │ 5,00 $      │ │
+    │ │ 2     │ Galletas (6)      │ 6,00 $ │ 12,00 $     │ │
     │ ┌ TOTAL DE PRODUCTOS: 2              TOTAL: 5,00 $ ┐ │  ← totales (y en Bs, €…)
     │ ┌ FORMAS DE PAGO ───────────────────────────────── ┐ │  ← cada pago y el vuelto
     │                                                      │
-    │ Mira el catálogo: …/c/st-arepas    DOCUMENTO NO FISCAL│  ← pie
+    │ Mira el catálogo: …/c/st-sugar-bloom  NO FISCAL      │  ← pie
     └──────────────────────────────────────────────────────┘
 
 El rollo de 80 mm lleva lo mismo, apilado. La tinta es fija (negro sobre

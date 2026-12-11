@@ -5,8 +5,8 @@ Para que en la presentación los reportes, la caja, el pasaporte y el panel de
 sincronización no salgan vacíos (y para recuperarse en un minuto si Render
 reinició los datos). Pasa TODO por los servicios de verdad (ventas, caja,
 sincronización, pasaporte), así que los números cuadran igual que en una
-venta real. No vende la "Última torta de chocolate": se guarda para la
-prueba del último producto en vivo.
+venta real. No vende la "Última marquesa entera" de Sugar Bloom: se guarda
+para la prueba del último producto en vivo.
 """
 
 from __future__ import annotations
@@ -62,7 +62,9 @@ def cargar(reiniciar: bool = True) -> dict:
 
     with almacen.leer() as db:
         tasa = db["tasa"]["bsPorUsd"]
-    admin, carmen, luis = _usuario("u-admin"), _usuario("u-arepas"), _usuario("u-cafe")
+    admin = _usuario("u-admin")
+    gurumis, sugar = _usuario("u-gurumis"), _usuario("u-sugarbloom")
+    amazonas, pescalo = _usuario("u-amazonas"), _usuario("u-pescalo")
 
     # Monedas de la feria de frontera: euros y pesos colombianos, en efectivo.
     for codigo, nombre, simbolo, por_usd in (("EUR", "Euro", "€", 0.92), ("COP", "Peso colombiano", "COL$", 4000)):
@@ -79,11 +81,14 @@ def cargar(reiniciar: bool = True) -> dict:
     with almacen.leer() as db:
         tasas = monedas.tasas_actuales(db)
 
-    # Las dos cajas abrieron temprano con su fondo.
+    # Las cuatro cajas abrieron temprano con su fondo.
+    fondos = {"st-gurumis": {"USD": 10, "BS": 2000, "COP": 20000}, "st-sugar-bloom": {"USD": 5, "BS": 1000},
+              "st-amazonas": {"USD": 5, "BS": 500}, "st-pescalo": {"USD": 10}}
+    duenos = {"st-gurumis": gurumis, "st-sugar-bloom": sugar, "st-amazonas": amazonas, "st-pescalo": pescalo}
     abiertas = []
-    for usuario, stand, fondo in ((carmen, "st-arepas", {"USD": 10, "BS": 2000, "COP": 20000}), (luis, "st-cafe", {"USD": 5, "BS": 1000})):
+    for stand, fondo in fondos.items():
         try:
-            abiertas.append(caja.abrir(usuario, stand, fondo)["id"])
+            abiertas.append(caja.abrir(duenos[stand], stand, fondo)["id"])
         except Exception:  # ya tenía una caja abierta (demo sin reiniciar): se usa esa
             pass
     apertura = _hoy(_mas(horas[0], -15) if horas[0] >= "00:15" else "00:00")
@@ -101,22 +106,32 @@ def cargar(reiniciar: bool = True) -> dict:
     pm = lambda m, ref: {"metodo": "pago_movil", "moneda": "BS", "monto": round(m, 2), "referencia": ref}
 
     con_internet = [
-        (carmen, _venta("st-arepas", [("p-reina", 1), ("p-pabellon", 1)], [usd(10)], horas[0], tasa=tasa,
-                        vuelto=[{"moneda": "USD", "monto": 2}, {"moneda": "BS", "monto": round(0.5 * tasa, 2)}],
-                        tarjeta=ana["codigo"])),
-        (luis, _venta("st-cafe", [("p-guayoyo", 2), ("p-golfeado", 1)], [bs(4 * tasa)], horas[1], tasa=tasa,
-                      tarjeta=ana["codigo"])),
-        (carmen, _venta("st-arepas", [("p-tequenos", 2)], [pm(5 * tasa, "48213377")], horas[2], tasa=tasa)),
-        # Una turista paga 1 tequeño con un billete de 5 €: vuelto 2 $ y el resto en pesos.
-        (carmen, {**_venta("st-arepas", [("p-tequenos", 1)], [{"metodo": "euros", "moneda": "EUR", "monto": 5}],
-                           _mas(horas[2], 6), tasa=tasa,
-                           vuelto=[{"moneda": "USD", "monto": 2},
-                                   {"moneda": "COP", "monto": round((5 / tasas["EUR"] - 2.5 - 2) * tasas["COP"], 2)}]),
-                  "tasas": tasas}),
-        (luis, _venta("st-cafe", [("p-marron", 2)], [usd(1), bs(2 * tasa)], horas[3], tasa=tasa,
-                      tarjeta=pedro["codigo"])),
-        (carmen, _venta("st-arepas", [("p-malta", 3), ("p-reina", 2)], [usd(5), pm(5 * tasa, "48219901")], horas[4],
-                        tasa=tasa, tarjeta=pedro["codigo"])),
+        # Osito + llavero (15 $) con un billete de 20 $: vuelto 4 $ y 1 $ en bolívares.
+        (gurumis, _venta("st-gurumis", [("p-osito", 1), ("p-llavero-tejido", 1)], [usd(20)], horas[0], tasa=tasa,
+                         vuelto=[{"moneda": "USD", "monto": 4}, {"moneda": "BS", "monto": round(1 * tasa, 2)}],
+                         tarjeta=ana["codigo"])),
+        (sugar, _venta("st-sugar-bloom", [("p-galletas-6", 1), ("p-galleta-gigante", 2)], [bs(11 * tasa)], horas[1],
+                       tasa=tasa, tarjeta=ana["codigo"])),
+        (gurumis, _venta("st-gurumis", [("p-pulpo", 1)], [pm(8 * tasa, "48213377")], horas[2], tasa=tasa)),
+        # Una turista paga un llavero (3 $) con un billete de 5 €: vuelto 2 $ y el resto en pesos.
+        (gurumis, {**_venta("st-gurumis", [("p-llavero-tejido", 1)], [{"metodo": "euros", "moneda": "EUR", "monto": 5}],
+                            _mas(horas[2], 6), tasa=tasa,
+                            vuelto=[{"moneda": "USD", "monto": 2},
+                                    {"moneda": "COP", "monto": round((5 / tasas["EUR"] - 3 - 2) * tasas["COP"], 2)}]),
+                   "tasas": tasas}),
+        (sugar, _venta("st-sugar-bloom", [("p-marquesa-porcion", 2)], [usd(3), bs(5 * tasa)], horas[3], tasa=tasa,
+                       tarjeta=pedro["codigo"])),
+        (amazonas, _venta("st-amazonas", [("p-pulsera-cuarzo", 2)],
+                          [{"metodo": "zelle", "moneda": "USD", "monto": 10, "referencia": "ZL55443322"}],
+                          _mas(horas[3], 10), tasa=tasa, tarjeta=ana["codigo"])),
+        (gurumis, _venta("st-gurumis", [("p-monedero", 1), ("p-pulpo", 1)], [usd(5), pm(8 * tasa, "48219901")],
+                         horas[4], tasa=tasa, tarjeta=pedro["codigo"])),
+        (pescalo, _venta("st-pescalo", [("p-ballena", 1)], [usd(20)], _mas(horas[4], 8), tasa=tasa,
+                         vuelto=[{"moneda": "USD", "monto": 6}])),
+        (amazonas, _venta("st-amazonas", [("p-pulsera-hilo", 3), ("p-collar-semillas", 1)], [bs(13 * tasa)],
+                          _mas(horas[4], 15), tasa=tasa)),
+        (pescalo, _venta("st-pescalo", [("p-pez", 1), ("p-estrella", 1)], [pm(11 * tasa, "48230011")],
+                         _mas(horas[4], 20), tasa=tasa, tarjeta=pedro["codigo"])),
     ]
     creadas = []
     for usuario, datos in con_internet:
@@ -124,53 +139,48 @@ def cargar(reiniciar: bool = True) -> dict:
         creadas.append(venta)
 
     # Una venta que se anuló por error del cajero (el stock vuelve).
-    anulada = ventas.registrar(carmen, _venta("st-arepas", [("p-pabellon", 1)], [usd(4)], horas[5], tasa=tasa))[0]
-    ventas.anular(carmen, anulada["id"], "Se marcó dos veces")
+    anulada = ventas.registrar(gurumis, _venta("st-gurumis", [("p-conejita", 1)], [usd(15)], horas[5], tasa=tasa))[0]
+    ventas.anular(gurumis, anulada["id"], "Se marcó dos veces")
 
-    # Un rato sin internet en el café: la tablet vendió y subió al volver.
-    # Una de esas ventas reusó el comprobante de pago móvil 48213377 (alerta)
-    # y otra pidió 2 tortas cuando solo quedaba 1 (rechazada por SIN_STOCK).
+    # Un rato sin internet en Sugar Bloom: la tablet vendió y subió al volver.
+    # Una de esas ventas reusó el comprobante de pago móvil 48213377 (alerta) y otra
+    # vendió 2 marquesas enteras cuando solo quedaba 1 (rechazada por SIN_STOCK).
     dispositivo = str(uuid.uuid4())
     from app.modules.dispositivos import service as dispositivos
-    dispositivos.latido(luis, {"dispositivoId": dispositivo, "standId": "st-cafe", "nombre": "Tablet del café",
-                               "pendientes": 3, "ultimaSincronizacion": None, "simulandoSinInternet": False})
+    dispositivos.latido(sugar, {"dispositivoId": dispositivo, "standId": "st-sugar-bloom",
+                                "nombre": "Tablet de Sugar Bloom", "pendientes": 4, "ultimaSincronizacion": None,
+                                "simulandoSinInternet": False})
     lote = [
-        _venta("st-cafe", [("p-guayoyo", 1)], [usd(1)], horas[6], tasa=tasa),
-        _venta("st-cafe", [("p-golfeado", 2)], [usd(4)], _mas(horas[6], 4), tasa=tasa),
-        _venta("st-cafe", [("p-marron", 1)], [pm(1.5 * tasa, "48213377")], horas[7], tasa=tasa),
-        # Vendió 2 tortas sin saber que solo quedaba 1: rechazada, el stock no queda negativo.
-        _venta("st-cafe", [("p-torta", 2)], [usd(6)], _mas(horas[7], 2), tasa=tasa),
+        _venta("st-sugar-bloom", [("p-galleta-gigante", 1)], [usd(2.5)], horas[6], tasa=tasa),
+        _venta("st-sugar-bloom", [("p-caja-surtida", 1)], [usd(10)], _mas(horas[6], 4), tasa=tasa),
+        _venta("st-sugar-bloom", [("p-marquesa-porcion", 1)], [pm(4 * tasa, "48213377")], horas[7], tasa=tasa),
+        # Vendió 2 marquesas enteras sin saber que solo quedaba 1: rechazada, el stock no queda negativo.
+        _venta("st-sugar-bloom", [("p-marquesa-entera", 2)], [usd(36)], _mas(horas[7], 2), tasa=tasa),
     ]
-    resultado = sincronizacion.sincronizar(luis, lote, dispositivo)
+    resultado = sincronizacion.sincronizar(sugar, lote, dispositivo)
 
-    # Cuentas: el efectivo arranca con el fondo de la caja; el pago móvil cae en Banesco con sus datos.
+    # Cuentas: el efectivo arranca con el fondo de la caja (los datos de cobro ya vienen de la semilla).
     from app.modules.cuentas import service as cuentas
     from app.modules.pedidos import service as pedidos
-    fondos = {"st-arepas": {"USD": 10, "BS": 2000, "COP": 20000}, "st-cafe": {"USD": 5, "BS": 1000}}
-    pago_movil = {"st-arepas": ("Banesco", "Banesco (0134)", "04141234567", "V-12345678", "Carmen Rivas"),
-                  "st-cafe": ("Mercantil", "Mercantil (0105)", "04245550199", "V-9876543", "Luis Méndez")}
-    for usuario, stand in ((carmen, "st-arepas"), (luis, "st-cafe")):
-        for cuenta in cuentas.listar(usuario, stand)["cuentas"]:
-            if cuenta["esEfectivo"] and cuenta["moneda"] in fondos[stand]:
-                cuentas.editar(usuario, cuenta["id"], {"saldoInicial": fondos[stand][cuenta["moneda"]]})
-            if "pago_movil" in cuenta["metodos"]:
-                nombre, banco, telefono, cedula, titular = pago_movil[stand]
-                cuentas.editar(usuario, cuenta["id"], {"nombre": nombre, "datosCobro": {
-                    "banco": banco, "telefono": telefono, "documento": cedula, "titular": titular}})
+    for stand, fondo in fondos.items():
+        for cuenta in cuentas.listar(duenos[stand], stand)["cuentas"]:
+            if cuenta["esEfectivo"] and cuenta["moneda"] in fondo:
+                cuentas.editar(duenos[stand], cuenta["id"], {"saldoInicial": fondo[cuenta["moneda"]]})
     for nombre, moneda, metodo, inicial in (("Caja €", "EUR", "euros", 0), ("Caja pesos", "COP", "pesos", 20000)):
         try:
-            cuentas.crear(carmen, "st-arepas", {"nombre": nombre, "moneda": moneda, "esEfectivo": True,
-                                                "metodos": [metodo], "saldoInicial": inicial})
+            cuentas.crear(gurumis, "st-gurumis", {"nombre": nombre, "moneda": moneda, "esEfectivo": True,
+                                                  "metodos": [metodo], "saldoInicial": inicial})
         except Exception:  # ya estaba (demo sin reiniciar)
             pass
-    caja_usd = next(c for c in cuentas.listar(carmen, "st-arepas")["cuentas"] if c["nombre"] == "Caja $")
-    cuentas.mover(carmen, caja_usd["id"], "retiro", 3, "Hielo y servilletas")
+    caja_usd = next(c for c in cuentas.listar(gurumis, "st-gurumis")["cuentas"] if c["nombre"] == "Caja $")
+    cuentas.mover(gurumis, caja_usd["id"], "retiro", 3, "Hilo y relleno")
 
-    # Un pedido desde el QR con el pago móvil reportado por el comprador, esperando verificación.
-    pedido = pedidos.crear("st-arepas", {"nombre": "José", "telefono": "04121112233"},
-                           [{"productoId": "p-reina", "cantidad": 2}], "Sin cebolla")
+    # Un pedido desde el QR con el pago móvil reportado por el comprador, esperando verificación
+    # (al verificarlo en Pedidos se cobra solo: pagado por internet).
+    pedido = pedidos.crear("st-gurumis", {"nombre": "José", "telefono": "04121112233"},
+                           [{"productoId": "p-osito", "cantidad": 1}], "Para regalo, con lazo")
     pedidos.reportar_pago(pedido["id"], {"metodo": "pago_movil", "referencia": "55120034",
-                                         "monto": round(7 * tasa, 2), "banco": "Venezuela"})
+                                         "monto": round(12 * tasa, 2), "banco": "Venezuela"})
 
     with almacen.transaccion() as db:
         db["meta"] = {**(db.get("meta") or {}), "origen": "demo"}
