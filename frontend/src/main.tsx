@@ -3,9 +3,20 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { CatalogoPublico, standIdDesdeRuta } from './catalogo'
+import { Inscripcion, MiPasaporte, rutaPasaporte } from './pasaporteFeria'
 
-// /c/<standId> es el catálogo público del QR (sin login); lo demás es la caja.
+// Páginas públicas (sin login): /c/<standId> es el catálogo del QR del stand,
+// /pasaporte la inscripción (QR de la entrada) y /pasaporte/<llave> el pasaporte
+// del visitante. Todo lo demás es la caja.
 const standIdCatalogo = standIdDesdeRuta()
+const rutaPas = rutaPasaporte()
+
+function Pagina() {
+  if (rutaPas?.tipo === 'inscripcion') return <Inscripcion />
+  if (rutaPas?.tipo === 'tarjeta') return <MiPasaporte llave={rutaPas.llave} />
+  if (standIdCatalogo) return <CatalogoPublico standId={standIdCatalogo} />
+  return <App />
+}
 
 // Service worker: la app abre aunque se recargue sin internet (ver public/sw.js).
 // Solo en producción: en desarrollo estorbaría a la recarga de Vite.
@@ -17,6 +28,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {standIdCatalogo ? <CatalogoPublico standId={standIdCatalogo} /> : <App />}
+    <Pagina />
   </StrictMode>,
 )
