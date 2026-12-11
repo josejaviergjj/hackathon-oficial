@@ -195,8 +195,8 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
                 <span className="producto-caja__emoji">{p.emoji}</span>
                 <span className="producto-caja__nombre">{p.nombre}</span>
                 <span className="producto-caja__precio">{usd(precio)}</span>
-                <span className="muted pequeno">{bs(r2(precio * bsPorUsd))}</span>
-                <span className={`pequeno ${p.stock - enCarrito <= (p.stockMinimo ?? STOCK_MINIMO) ? 'aviso' : 'muted'}`}>
+                <span className="producto-caja__bs">{bs(r2(precio * bsPorUsd))}</span>
+                <span className={`producto-caja__stock ${p.stock - enCarrito <= (p.stockMinimo ?? STOCK_MINIMO) ? 'aviso' : ''}`}>
                   {p.stock === 0 ? 'Agotado' : `Quedan ${p.stock - enCarrito}`}
                 </span>
               </button>
