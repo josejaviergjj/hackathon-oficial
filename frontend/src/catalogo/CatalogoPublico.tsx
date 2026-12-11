@@ -12,6 +12,7 @@ import { Carrito, type Cantidades } from './Carrito'
 import { bs, usd } from './formato'
 import { cargarLetra, DISENO_POR_DEFECTO, estiloDelDiseno } from './tema'
 import './catalogo.css'
+import { iniciales } from '../monograma'
 
 type Estado =
   | { tipo: 'cargando' }
@@ -79,10 +80,11 @@ export default function CatalogoPublico({ standId }: { standId: string }) {
       {p?.portada && <img className="cw__portada" src={p.portada} alt="" />}
 
       <main className="cw__pagina">
+        <section className="cw__hero">
         <header className="cw__cabecera">
           {p?.logo && (
             <span className="cw__logo">
-              {esImagen(p.logo) ? <img src={p.logo} alt="" /> : p.logo}
+              {esImagen(p.logo) ? <img src={p.logo} alt="" /> : iniciales(p?.titulo ?? stand.nombre)}
             </span>
           )}
           <div>
@@ -108,6 +110,7 @@ export default function CatalogoPublico({ standId }: { standId: string }) {
               target="_blank" rel="noreferrer">Facebook</a>
           )}
         </div>
+        </section>
 
         {productos.length === 0 && <p className="cw__aviso">Este stand todavía no tiene productos.</p>}
 
@@ -147,7 +150,7 @@ function Lista(props: {
       {props.productos.map((x) => (
         <li key={x.id}
           className={`cw__producto cw__producto--${props.tarjeta}${x.disponible ? '' : ' cw__producto--agotado'}`}>
-          <span className="cw__emoji" aria-hidden="true">{x.emoji}</span>
+          <span className="cw__emoji" aria-hidden="true">{iniciales(x.nombre)}</span>
           <div className="cw__info">
             <span className="cw__nombre">{x.nombre}</span>
             {x.descripcion && <span className="cw__desc">{x.descripcion}</span>}
@@ -158,6 +161,7 @@ function Lista(props: {
             </span>
             {x.disponible ? (
               <button type="button" className="cw-boton cw-boton--agregar" onClick={() => props.agregar(x.id)}>
+                <span aria-hidden="true" className="cw-mas">+</span>
                 {props.cantidades[x.id] ? `Agregar otro (${props.cantidades[x.id]})` : 'Agregar'}
               </button>
             ) : (

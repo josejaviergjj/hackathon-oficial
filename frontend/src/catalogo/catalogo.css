@@ -422,3 +422,163 @@ a.cw__chip:hover {
   background: #25d366;
   color: #0b3d1e;
 }
+
+
+/* ======================================================================
+   Versión 2 del catálogo (se apoya en las variables --cw-* del tema del
+   stand, así que cada emprendedor conserva su color y su letra).
+   ====================================================================== */
+.cw__pagina {
+  max-width: 64rem;
+  padding-top: 1rem;
+}
+.cw__hero {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem 1.4rem 1.25rem;
+  border-radius: calc(var(--cw-radio) + 6px);
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--cw-color) 22%, transparent), transparent 55%),
+    color-mix(in srgb, var(--cw-color) 9%, var(--cw-tarjeta));
+  border: 1px solid color-mix(in srgb, var(--cw-color) 18%, var(--cw-linea));
+}
+.cw__portada + .cw__pagina .cw__hero {
+  margin-top: -3.5rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 12%);
+}
+.cw__logo {
+  width: 4.25rem;
+  height: 4.25rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--cw-sobre-color);
+  font-family: var(--cw-letra-titulos);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--cw-color) 35%, transparent);
+}
+.cw__titulo {
+  letter-spacing: -0.02em;
+}
+.cw__descripcion {
+  max-width: 42rem;
+  line-height: 1.55;
+}
+.cw__chips {
+  margin-bottom: 0;
+}
+.cw__chip {
+  background: var(--cw-tarjeta);
+  font-weight: 600;
+}
+.cw__seccion {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  font-size: 1.3rem;
+  letter-spacing: -0.01em;
+}
+.cw__seccion::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--cw-linea);
+}
+
+.cw__lista {
+  gap: 0.85rem;
+}
+.cw__producto {
+  position: relative;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.cw__producto:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 10%);
+}
+.cw__lista--lista .cw__producto {
+  gap: 1rem;
+}
+.cw__emoji {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: calc(var(--cw-radio) * 0.75 + 4px);
+  background: color-mix(in srgb, var(--cw-color) 14%, var(--cw-tarjeta));
+  color: var(--cw-color);
+  font-family: var(--cw-letra-titulos);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.cw__lista--cuadricula .cw__emoji {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  font-size: calc(var(--cw-min-tarjeta) / 5);
+  background:
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--cw-color) 26%, transparent), transparent 60%),
+    color-mix(in srgb, var(--cw-color) 12%, var(--cw-tarjeta));
+}
+.cw__nombre {
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+.cw__precio {
+  margin-top: 0.15rem;
+}
+.cw__precio strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.cw-boton--agregar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  margin-top: 0.45rem;
+  padding-inline: 0.95rem 1.1rem;
+  border-radius: 999px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--cw-color) 30%, transparent);
+}
+.cw-mas {
+  display: grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cw-sobre-color) 22%, transparent);
+  font-size: 1rem;
+  line-height: 1;
+}
+.cw__lista--cuadricula .cw-boton--agregar {
+  align-self: stretch;
+  justify-content: center;
+}
+.cw__agotado {
+  align-self: flex-start;
+  margin-top: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--cw-linea);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cw__producto,
+  .cw__producto:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (min-width: 760px) {
+  .cw__lista--lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -148,7 +148,7 @@ export function Carrito(props: {
             <ul className="cw-panel__lineas">
               {lineas.map(({ producto, cantidad }) => (
                 <li key={producto.id}>
-                  <span>{producto.emoji} {producto.nombre}</span>
+                  <span>{producto.nombre}</span>
                   <span className="cw-cantidad">
                     <button type="button" onClick={() => cambiar(producto.id, -1)} aria-label="Quitar uno">−</button>
                     <span>{cantidad}</span>
