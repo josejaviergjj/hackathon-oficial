@@ -44,6 +44,9 @@ Antes de empezar, el humano te dice qué rol tienes. Si no lo sabes, PREGUNTA.
    y revisa si cambió CONTRATO.md antes de seguir.
 7. Trabajamos todos sobre `main` (no hay tiempo para ramas largas). Como cada uno
    tiene sus carpetas, no debería haber conflictos.
+8. **Commits sin co-autor:** no añadas la línea `Co-Authored-By: Claude` (ni
+   ninguna otra firma de IA) en los mensajes de commit ni en los PR. Cada commit
+   va solo a nombre de la persona, desde su cuenta (regla de la hackathon).
 
 ## Cómo correr el proyecto
 <!-- Cada rol actualiza su parte cuando tenga el setup -->
