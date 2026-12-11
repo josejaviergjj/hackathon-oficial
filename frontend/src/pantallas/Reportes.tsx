@@ -70,6 +70,13 @@ function Caja({ titulo, montos }: { titulo: string; montos: PorMoneda }) {
   )
 }
 
+const NOMBRE_ALERTA: Record<string, string> = {
+  PAGO_MOVIL_REPETIDO: 'Pago móvil repetido',
+  COBRO_DISTINTO: 'Cobrada con un precio viejo (sin internet)',
+  RECOMPENSA_REPETIDA: 'Premio del pasaporte usado dos veces',
+  TARJETA_INVALIDA: 'Pasaporte que no existe',
+}
+
 function Alertas({ alertas }: { alertas: Alerta[] }) {
   if (alertas.length === 0) return null
   return (
@@ -78,7 +85,7 @@ function Alertas({ alertas }: { alertas: Alerta[] }) {
       <ul>
         {alertas.map((a) => (
           <li key={a.ventaId + a.codigo}>
-            {a.codigo === 'PAGO_MOVIL_REPETIDO' ? 'Pago móvil repetido' : a.codigo}: {a.detalle}
+            {NOMBRE_ALERTA[a.codigo] ?? a.codigo}: {a.detalle}
             <span className="muted pequeno"> (venta {a.ventaId.slice(0, 8)})</span>
           </li>
         ))}

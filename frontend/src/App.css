@@ -849,3 +849,87 @@ a.whatsapp {
   margin-top: 0.4rem;
   font-weight: 600;
 }
+
+/* ---- Panel de sincronización (organizador) ---- */
+.sync__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.sync__cabecera h2 {
+  margin: 0;
+}
+.sync-stand {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  border-left: 6px solid var(--border);
+}
+.sync-stand--al_dia {
+  border-left-color: var(--ok);
+}
+.sync-stand--subiendo {
+  border-left-color: var(--warn);
+}
+.sync-stand--sin_conexion {
+  border-left-color: var(--bad);
+  animation: sync-alerta 1.6s ease-in-out infinite;
+}
+@keyframes sync-alerta {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 35%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-stand--sin_conexion {
+    animation: none;
+  }
+}
+.sync-stand__cabecera {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.sync-stand__estado {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sync-stand p {
+  margin: 0;
+}
+.sync-cajas,
+.sync-subidas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.sync-cajas li {
+  display: grid;
+  gap: 0.1rem;
+}
+.sync-subidas li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+.sync-subidas li:last-child {
+  border-bottom: 0;
+}
+.sync-subidas__hora {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.sync-subidas__rechazo {
+  display: block;
+}
+.sync {
+  display: grid;
+  gap: 1rem;
+}
