@@ -163,8 +163,10 @@ export interface PedidoNuevo {
 
 // ---------- URLs ----------
 
-// Dirección pública del catálogo; a esta URL apunta el QR del stand.
-export const URL_PUBLICA = 'https://hackathon-oficial.vercel.app'
+// Dirección pública del catálogo; a esta URL apunta el QR del stand. Es donde está
+// abierta la app (VPS, Vercel o la red local), así el comprador usa el mismo servidor.
+// VITE_URL_PUBLICA la fija si hiciera falta (p. ej. probar en localhost con QR para el teléfono).
+export const URL_PUBLICA: string = (import.meta.env.VITE_URL_PUBLICA as string | undefined)?.replace(/\/$/, '') || window.location.origin
 
 export function urlCatalogo(standId: string): string {
   return `${URL_PUBLICA}/c/${encodeURIComponent(standId)}`

@@ -1,5 +1,5 @@
 // Botón "Ver QR" para la caja: muestra el QR que lleva al catálogo público
-// del stand (https://hackathon-oficial.vercel.app/c/<standId>).
+// del stand (<donde está abierta la app>/c/<standId>).
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { urlCatalogo } from './api'

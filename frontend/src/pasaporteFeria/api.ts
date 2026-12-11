@@ -1,6 +1,7 @@
 // Pasaporte de la feria: tipos y llamadas. Formatos: CONTRATO.md → "Pasaporte de la feria".
 import { API_URL } from '../api'
 import { CLAVES, leer } from '../almacenLocal'
+import { URL_PUBLICA } from '../catalogo/api'
 
 export interface Recompensa {
   tipo: 'descuento_porcentaje' | 'descuento_monto' | 'producto' | 'personalizada'
@@ -112,7 +113,7 @@ export interface OpcionesPasaporte {
 
 // ---------- URLs y rutas ----------
 
-export const URL_ENTRADA = 'https://hackathon-oficial.vercel.app/pasaporte'
+export const URL_ENTRADA = `${URL_PUBLICA}/pasaporte`
 export const CLAVE_LLAVE = 'pasaporte.llave'
 
 /** Qué página del pasaporte toca según la ruta: inscripción, app del visitante o ninguna. */
@@ -189,4 +190,4 @@ export const entregarPremio = (codigo: string) =>
 
 /** Dirección de la app del visitante para un pasaporte (lo que abre su QR). */
 export const urlMiPasaporte = (llave: string) =>
-  `https://hackathon-oficial.vercel.app/pasaporte/${encodeURIComponent(llave)}`
+  `${URL_PUBLICA}/pasaporte/${encodeURIComponent(llave)}`
