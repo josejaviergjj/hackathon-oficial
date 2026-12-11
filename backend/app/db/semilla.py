@@ -45,6 +45,22 @@ def sembrar(almacen: Almacen) -> None:
                 "precioUsd": precio, "stock": stock, "emoji": emoji, "precios": {}, "stockMinimo": 3,
             }
 
+        # Cuentas con sus datos de cobro: el comprador del QR ve cómo pagar por pago móvil, Zelle o Binance.
+        from app.modules.cuentas.service import asegurar_iniciales
+        cobro = {
+            "st-arepas": {2: ("Banesco", {"banco": "Banesco (0134)", "telefono": "04141234567", "documento": "V-12345678", "titular": "Carmen Rivas"}),
+                          3: ("Zelle Carmen", {"correo": "carmen.rivas@ejemplo.com", "titular": "Carmen Rivas"}),
+                          4: ("Binance", {"correo": "arepasdonacarmen@ejemplo.com", "titular": "Pay ID 123456789"})},
+            "st-cafe": {2: ("Mercantil", {"banco": "Mercantil (0105)", "telefono": "04245550199", "documento": "V-9876543", "titular": "Luis Méndez"}),
+                        3: ("Zelle Luis", {"correo": "luis.mendez@ejemplo.com", "titular": "Luis Méndez"})},
+        }
+        for stand_id, cuentas in cobro.items():
+            asegurar_iniciales(db, stand_id)
+            for orden, (nombre, datos) in cuentas.items():
+                cuenta = db["cuentas"][f"cta-{stand_id}-{orden}"]
+                cuenta["nombre"] = nombre
+                cuenta["datosCobro"].update(datos)
+
         # Una lista de precios de ejemplo: al mayor, más barato.
         db["listas"]["l-mayor"] = {"id": "l-mayor", "standId": "st-arepas", "nombre": "Mayor", "base": False}
         db["productos"]["p-tequenos"]["precios"]["l-mayor"] = 2.0

@@ -51,7 +51,9 @@ DATOS_DE_COBRO = ("banco", "telefono", "documento", "titular", "correo", "numero
 INICIALES = (  # las que nacen con cada stand: lo de siempre funciona sin configurar nada
     ("Caja $", "USD", True, ["divisas"]),
     ("Caja Bs", "BS", True, ["efectivo_bs"]),
-    ("Pago móvil", "BS", False, ["pago_movil"]),
+    ("Banco Bs", "BS", False, ["pago_movil", "transferencia_bs", "punto_venta", "biopago"]),
+    ("Cuenta en $", "USD", False, ["zelle", "paypal", "cashea"]),
+    ("Binance", "USDT", False, ["binance"]),
 )
 
 
@@ -75,7 +77,9 @@ def asegurar_iniciales(db: dict, stand_id: str) -> None:
         return
     ahora = _ahora()
     for i, (nombre, moneda, efectivo, metodos) in enumerate(INICIALES):
-        cuenta = {**_nueva(stand_id, nombre, moneda, 0.0, efectivo, metodos, {}), "creadaEn": ahora, "orden": i}
+        # id fijo por stand: así la semilla y el respaldo reconocen las mismas cuentas
+        cuenta = {**_nueva(stand_id, nombre, moneda, 0.0, efectivo, metodos, {}), "creadaEn": ahora, "orden": i,
+                  "id": f"cta-{stand_id}-{i}"}
         db["cuentas"][cuenta["id"]] = cuenta
 
 
@@ -340,7 +344,7 @@ def anular(usuario: Usuario, movimiento_id: str, motivo: str) -> list[dict]:
 # ─── Para el catálogo público (pago móvil reportado por el comprador) ────────
 
 def datos_de_pago(db: dict, stand_id: str) -> list[dict]:
-    """Las cuentas con datos para cobrar y los métodos con referencia que caen en ellas."""
+    """Cómo pagarle al stand desde el teléfono: métodos a distancia de cuentas con datos para cobrar."""
     metodos = todos_los_metodos(db)
     salida = []
     for c in _del_stand(db, stand_id):
@@ -349,7 +353,7 @@ def datos_de_pago(db: dict, stand_id: str) -> list[dict]:
             continue
         for id_metodo in c["metodos"]:
             m = metodos.get(id_metodo)
-            if m and m["activo"] and m["pideReferencia"]:
+            if m and m["activo"] and m["pideReferencia"] and m["aDistancia"]:
                 salida.append({"metodo": m["id"], "nombre": m["nombre"], "moneda": m["moneda"],
-                               "cuenta": c["nombre"], **datos})
+                               "ayuda": m.get("ayuda"), "cuenta": c["nombre"], **datos})
     return salida
