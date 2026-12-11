@@ -47,3 +47,18 @@ def sembrar(almacen: Almacen) -> None:
         db["listas"]["l-mayor"] = {"id": "l-mayor", "standId": "st-arepas", "nombre": "Mayor", "base": False}
         db["productos"]["p-tequenos"]["precios"]["l-mayor"] = 2.0
         db["productos"]["p-malta"]["precios"]["l-mayor"] = 0.8
+
+        # Catálogos web personalizados de ejemplo (lo que se ve al escanear el QR).
+        db["catalogos_web"]["st-arepas"] = {
+            "eslogan": "Las arepas de la abuela, en plena feria",
+            "logo": "🫓", "whatsapp": "584141234567", "pedidosPorWhatsapp": True,
+            "redes": {"instagram": "arepasdonacarmen"},
+            "diseno": {"tema": "sabor"},
+            "destacados": ["p-reina"], "destacadosTitulo": "La favorita",
+            "descripciones": {"p-reina": "Pollo, aguacate y mayonesa casera."},
+        }
+        db["catalogos_web"]["st-cafe"] = {
+            "eslogan": "Café de altura, colado al momento",
+            "logo": "☕", "diseno": {"tema": "cafe", "color": "#7C2D12"},
+            "destacados": ["p-torta"], "destacadosTitulo": "Quedan pocas",
+        }

@@ -19,7 +19,7 @@ from typing import Any, Iterator
 
 from app.core.config import ARCHIVO_DATOS
 
-TABLAS = ("usuarios", "stands", "listas", "productos", "ventas", "rechazadas")
+TABLAS = ("usuarios", "stands", "listas", "productos", "ventas", "rechazadas", "catalogos_web")
 
 
 def _vacio() -> dict[str, Any]:
