@@ -22,8 +22,10 @@ import { Turno } from './pantallas/Turno'
 import type { Config, Rol, Sesion, Tasa } from './tipos'
 import './App.css'
 import { setMonedas } from './monedas'
+import { Cuentas, CuentasFeria } from './pantallas/Cuentas'
+import { Monedas } from './pantallas/Monedas'
 
-type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general'
+type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general' | 'cuentas' | 'monedas'
 
 interface ItemMenu {
   id: Vista
@@ -49,6 +51,8 @@ const MENU: Record<Rol, { grupo: string; items: ItemMenu[] }[]> = {
         { id: 'inventario', texto: 'Inventario', icono: 'inventario', ayuda: 'Productos, stock y listas de precios.' },
         { id: 'catalogo', texto: 'Mi catálogo', icono: 'catalogo', ayuda: 'Cómo ven tu stand los compradores por QR.' },
         { id: 'reporte', texto: 'Reporte del día', icono: 'reporte', ayuda: 'Lo vendido hoy, por método y moneda.' },
+        { id: 'cuentas', texto: 'Cuentas', icono: 'cuentas', ayuda: 'Dónde está el dinero: saldo de cada cuenta, ingresos, retiros y transferencias.' },
+        { id: 'monedas', texto: 'Métodos de pago', icono: 'monedas', ayuda: 'Los métodos propios de tu stand (Zelle, punto de venta…).' },
       ],
     },
   ],
@@ -59,6 +63,7 @@ const MENU: Record<Rol, { grupo: string; items: ItemMenu[] }[]> = {
         { id: 'general', texto: 'Reporte general', icono: 'general', ayuda: 'Ventas de todos los stands, en vivo.' },
         { id: 'sync', texto: 'Sincronización', icono: 'sync', ayuda: 'Qué caja está sin internet y cuánto le falta subir.' },
         { id: 'stands', texto: 'Stands', icono: 'stands', ayuda: 'Emprendedores de la feria y sus reportes.' },
+        { id: 'cuentas', texto: 'Cuentas', icono: 'cuentas', ayuda: 'Cuánto dinero tiene cada stand y en qué cuenta.' },
       ],
     },
     {
@@ -66,6 +71,7 @@ const MENU: Record<Rol, { grupo: string; items: ItemMenu[] }[]> = {
       items: [
         { id: 'pasaporte', texto: 'Pasaporte', icono: 'pasaporte', ayuda: 'Sellos, niveles y premios para los visitantes.' },
         { id: 'tasa', texto: 'Tasa del día', icono: 'tasa', ayuda: 'Bolívares por dólar: automática (BCV) o manual.' },
+        { id: 'monedas', texto: 'Monedas y métodos', icono: 'monedas', ayuda: 'Euros, pesos, USDT… y cómo se puede pagar en la feria.' },
       ],
     },
   ],
@@ -263,6 +269,8 @@ function App() {
             {actual === 'sync' && <PanelSincronizacion />}
             {actual === 'pasaporte' && <PanelPasaporte />}
             {actual === 'stands' && <Stands onVerReporte={setStandVisto} />}
+            {actual === 'cuentas' && (usuario.standId ? <Cuentas standId={usuario.standId} config={config} /> : <CuentasFeria config={config} />)}
+            {actual === 'monedas' && <Monedas standId={usuario.standId} onCambio={refrescar} />}
             {actual === 'general' && <ReporteGeneralVista config={config} onVerStand={setStandVisto} />}
           </>
         )}

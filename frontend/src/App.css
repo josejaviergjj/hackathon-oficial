@@ -2047,3 +2047,255 @@ a.whatsapp {
     min-height: 0;
   }
 }
+
+/* Ventanas, formularios cortos y enlaces (cuentas, monedas) */
+.ventana-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(23, 21, 31, 0.5);
+}
+.ventana {
+  width: min(620px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  box-shadow: var(--sombra-alta);
+}
+.ventana__cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.ventana__cabeza h3 {
+  margin: 0;
+}
+.formulario {
+  display: grid;
+  gap: 0.75rem;
+}
+.formulario label:not(.casilla) {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.formulario__fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+  align-items: end;
+}
+.formulario__fila label:not(.casilla) {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.formulario__nueva {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border);
+}
+.formulario__grupo {
+  display: grid;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radio-sm);
+  padding: 0.6rem 0.8rem 0.8rem;
+}
+.formulario__grupo legend {
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0 0.3rem;
+}
+.casilla {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+}
+.volver,
+.enlace {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.volver {
+  margin-bottom: 0.5rem;
+}
+.tabla__entrada {
+  width: 7rem;
+  text-align: right;
+}
+.fila--apagada {
+  opacity: 0.5;
+}
+
+/* Cuentas */
+.cuentas__arriba {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.cuentas__total {
+  min-width: 260px;
+}
+.cuentas__total strong {
+  font-size: 2rem;
+}
+.cuentas__sin {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.cuentas__grilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.cuenta {
+  display: grid;
+  gap: 0.75rem;
+  border-top: 4px solid var(--accent);
+}
+.cuenta--abierta {
+  grid-column: 1 / -1;
+}
+.cuenta--inactiva {
+  opacity: 0.6;
+}
+.cuenta__cabeza {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.cuenta__cabeza > div {
+  display: grid;
+  flex: 1;
+}
+.cuenta__moneda {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 0.4rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.cuenta__editar {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+.cuenta__saldo {
+  display: grid;
+}
+.cuenta__saldo strong {
+  font-size: 1.8rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.cuenta__flujo {
+  display: flex;
+  gap: 1rem;
+}
+.cuenta__entra,
+.libro__entra {
+  color: var(--ok);
+}
+.cuenta__sale,
+.libro__sale {
+  color: var(--bad);
+}
+.cuenta__metodos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.cuenta__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.cuenta__acciones button {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.88rem;
+}
+.cuenta__libro-boton {
+  margin-left: auto;
+}
+.libro {
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+.libro__anulado td {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.libro__anulado td:nth-child(2) {
+  text-decoration: none;
+}
+
+/* Pago reportado por el comprador en un pedido */
+.pago-reportado {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radio-sm);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  background: var(--warn-soft);
+}
+.pago-reportado--verificado {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: var(--ok-soft);
+}
+.pago-reportado--rechazado {
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+  background: var(--bad-soft);
+}
+.pago-reportado__cabeza,
+.pago-reportado__datos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+}
+.pago-reportado p {
+  margin: 0;
+}
+.pago-reportado__captura {
+  justify-self: start;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  width: 72px;
+  height: 72px;
+}
+.pago-reportado__captura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pago-reportado__grande {
+  max-width: min(520px, 92vw);
+  max-height: 88vh;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-alta);
+}

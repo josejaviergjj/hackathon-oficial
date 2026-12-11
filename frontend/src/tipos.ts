@@ -166,6 +166,23 @@ export interface Pedido {
   creadoEn: string
   actualizadoEn: string
   ventaId: string | null
+  /** Pago móvil que el comprador reportó desde el QR o la feria (lo revisa el stand). */
+  pagoReportado?: PagoReportado | null
+}
+
+export interface PagoReportado {
+  metodo: string
+  nombre: string
+  moneda: Moneda
+  monto: number
+  montoUsd: number
+  faltaUsd: number
+  referencia: string
+  banco: string | null
+  captura: string | null
+  en: string
+  estado: 'por_verificar' | 'verificado' | 'rechazado'
+  motivo: string | null
 }
 
 export interface StockBajo {
@@ -182,6 +199,9 @@ export interface MetodoPago {
   moneda: Moneda
   daVuelto: boolean
   pideReferencia: boolean
+  activo?: boolean
+  /** null = para todos los stands. */
+  standId?: string | null
 }
 export interface Config {
   monedas: Moneda[]
@@ -304,4 +324,67 @@ export interface EstadoDispositivos {
   total: { stands: number; cajasEnLinea: number; cajasSinConexion: number; pendientes: number; rechazadasHoy: number }
   stands: StandSync[]
   sincronizaciones: Sincronizacion[]
+}
+
+// ---- Cuentas: dónde está el dinero (CONTRATO.md "Cuentas") ----
+export interface DatosCobro {
+  banco: string | null
+  telefono: string | null
+  documento: string | null
+  titular: string | null
+  correo: string | null
+  numeroCuenta: string | null
+}
+export interface Cuenta {
+  id: string
+  standId: string
+  nombre: string
+  moneda: Moneda
+  saldoInicial: number
+  esEfectivo: boolean
+  activa: boolean
+  metodos: string[]
+  nombresMetodos: string[]
+  datosCobro: DatosCobro
+  saldo: number
+  saldoUsd: number
+  entradas: number
+  salidas: number
+}
+export interface CuentasStand {
+  cuentas: Cuenta[]
+  sinCuenta: { metodo: string; nombre: string; moneda: Moneda; monto: number; montoUsd: number }[]
+  totalUsd: number
+  tasas: Record<string, number>
+}
+export interface LineaLibro {
+  tipo: 'inicial' | 'cobro' | 'vuelto' | 'ingreso' | 'retiro' | 'transferencia'
+  fecha: string
+  concepto: string
+  monto: number
+  saldo: number
+  ventaId?: string
+  movimientoId?: string
+  anulado?: { en: string; por: string; motivo: string } | null
+}
+export interface LibroCuenta {
+  cuenta: Cuenta
+  saldo: number
+  lineas: LineaLibro[]
+}
+export interface ResumenCuentas {
+  stands: { standId: string; nombre: string; totalUsd: number; cuentas: Cuenta[] }[]
+  totalUsd: number
+}
+export type CuentaNueva = Pick<Cuenta, 'nombre' | 'moneda' | 'saldoInicial' | 'esEfectivo' | 'metodos' | 'datosCobro'>
+
+export interface MonedaConfig {
+  codigo: string
+  nombre: string
+  simbolo: string
+  porUsd: number
+  enBs: number
+  decimales: number
+  activa: boolean
+  base: boolean
 }

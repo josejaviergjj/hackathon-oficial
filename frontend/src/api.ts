@@ -25,8 +25,7 @@ import type {
   Tasa,
   Usuario,
   Venta,
-  VentaNueva,
-} from './tipos'
+  VentaNueva, Cuenta, MetodoPago, CuentaNueva, CuentasStand, LibroCuenta, MonedaConfig, ResumenCuentas } from './tipos'
 
 export const API_URL: string =
   import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'
@@ -224,3 +223,34 @@ export function mensajeDeError(e: unknown): string {
   if (e instanceof Error) return e.message
   return 'Error desconocido'
 }
+
+// ---- Cuentas (dónde está el dinero) ----
+export const getCuentas = (standId: string) => request<CuentasStand>('GET', `/stands/${encodeURIComponent(standId)}/cuentas`)
+export const crearCuenta = (standId: string, c: CuentaNueva) =>
+  request<Cuenta>('POST', `/stands/${encodeURIComponent(standId)}/cuentas`, c)
+export const editarCuenta = (id: string, c: Partial<CuentaNueva> & { activa?: boolean }) =>
+  request<Cuenta>('PATCH', `/cuentas/${encodeURIComponent(id)}`, c)
+export const getLibro = (id: string) => request<LibroCuenta>('GET', `/cuentas/${encodeURIComponent(id)}/movimientos`)
+export const moverCuenta = (id: string, m: { tipo: 'ingreso' | 'retiro'; monto: number; concepto: string }) =>
+  request<unknown>('POST', `/cuentas/${encodeURIComponent(id)}/movimientos`, m)
+export const transferir = (t: { desde: string; hacia: string; monto: number; montoDestino?: number; concepto?: string }) =>
+  request<unknown>('POST', '/cuentas/transferencias', t)
+export const anularMovimiento = (id: string, motivo: string) =>
+  request<unknown>('POST', `/movimientos/${encodeURIComponent(id)}/anular`, { motivo })
+export const getResumenCuentas = () => request<ResumenCuentas>('GET', '/cuentas/resumen')
+
+// ---- Monedas y métodos de pago (configurables) ----
+export const getMonedas = () => request<MonedaConfig[]>('GET', '/monedas')
+export const crearMoneda = (m: { codigo: string; nombre: string; simbolo: string; porUsd: number }) =>
+  request<MonedaConfig>('POST', '/monedas', m)
+export const editarMoneda = (codigo: string, m: Partial<Pick<MonedaConfig, 'nombre' | 'simbolo' | 'porUsd' | 'activa'>>) =>
+  request<MonedaConfig>('PUT', `/monedas/${encodeURIComponent(codigo)}`, m)
+export const getMetodosPago = (standId?: string | null) =>
+  request<MetodoPago[]>('GET', `/metodos-pago?inactivos=true${standId ? `&standId=${encodeURIComponent(standId)}` : ''}`)
+export const crearMetodoPago = (m: Omit<MetodoPago, 'id' | 'activo'>) => request<MetodoPago>('POST', '/metodos-pago', m)
+export const editarMetodoPago = (id: string, m: Partial<Pick<MetodoPago, 'nombre' | 'daVuelto' | 'pideReferencia' | 'activo'>>) =>
+  request<MetodoPago>('PUT', `/metodos-pago/${encodeURIComponent(id)}`, m)
+
+// ---- Pago reportado por el comprador ----
+export const revisarPagoPedido = (id: string, estado: 'verificado' | 'rechazado', motivo?: string) =>
+  request<Pedido>('PATCH', `/pedidos/${encodeURIComponent(id)}/pago`, { estado, ...(motivo ? { motivo } : {}) })

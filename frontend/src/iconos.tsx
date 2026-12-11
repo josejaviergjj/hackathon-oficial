@@ -43,6 +43,18 @@ const TRAZOS: Record<string, ReactNode> = {
     </>
   ),
   tasa: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
+  cuentas: (
+    <>
+      <path d="M3 10l9-6 9 6" />
+      <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+    </>
+  ),
+  monedas: (
+    <>
+      <circle cx="9" cy="9" r="5.5" />
+      <path d="M14.3 10.2A5.5 5.5 0 1 1 9.8 14.6" />
+    </>
+  ),
   salir: <path d="M9 4H5v16h4M15 8l4 4-4 4M19 12H9" />,
   campana: <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0M12 3v2" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,

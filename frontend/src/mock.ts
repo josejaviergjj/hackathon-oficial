@@ -30,8 +30,7 @@ import type {
   Tasa,
   Usuario,
   Venta,
-  VentaNueva,
-} from './tipos'
+  VentaNueva, Cuenta, MetodoPago, MonedaConfig } from './tipos'
 
 type UsuarioDb = Usuario & { clave: string }
 interface Db {
@@ -49,7 +48,13 @@ interface Db {
   /** Cuándo "arrancó" este servidor falso (cambia al cargar la demo o al reiniciarlo a mano). */
   creadosEn?: string
   origen?: string
+  cuentas?: CuentaDb[]
+  movimientos?: MovDb[]
+  monedasExtra?: MonedaConfig[]
+  metodosExtra?: MetodoPago[]
 }
+type CuentaDb = Omit<Cuenta, 'nombresMetodos' | 'saldo' | 'saldoUsd' | 'entradas' | 'salidas'>
+type MovDb = { id: string; cuentaId: string; tipo: 'ingreso' | 'retiro' | 'transferencia'; monto: number; concepto: string; en: string; grupo?: string; anulado: null | { en: string; por: string; motivo: string } }
 
 const CONFIG: Config = {
   monedas: ['USD', 'BS', 'EUR'],
@@ -585,6 +590,149 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     return ok({ ok: true, ventas: 0, anuladas: 0, totalUsd: 0, pasaportes: db.pasaportes.length, premios: 2, sincronizacion: [],
       pasaporteDemo: { codigo: 'PF-DEMO', llave: 'demo', nombre: 'Ana Pérez' } })
   }
+  // ---- Cuentas, monedas y métodos (versión simple para probar el front) ----
+  const tasasMock = (): Record<string, number> => ({ USD: 1, BS: db.tasa.bsPorUsd, ...Object.fromEntries(db.monedasExtra!.map((m) => [m.codigo, m.porUsd])) })
+  const calcular = (c: CuentaDb): Cuenta => {
+    let entradas = c.saldoInicial
+    let salidas = 0
+    for (const v of db.ventas.filter((x) => x.standId === c.standId && !x.anulada)) {
+      for (const p of v.pagos) if (c.metodos.includes(p.metodo)) entradas += p.monto
+      if (c.esEfectivo) for (const q of v.vuelto) if (q.moneda === c.moneda) salidas += q.monto
+    }
+    for (const m of db.movimientos!.filter((x) => x.cuentaId === c.id && !x.anulado)) {
+      if (m.monto >= 0) entradas += m.monto
+      else salidas -= m.monto
+    }
+    const saldo = r2(entradas - salidas)
+    const nombres = [...CONFIG.metodosPago, ...db.metodosExtra!].filter((m) => c.metodos.includes(m.id)).map((m) => m.nombre)
+    return { ...c, nombresMetodos: nombres, saldo, saldoUsd: r2(saldo / (tasasMock()[c.moneda] ?? 1)), entradas: r2(entradas), salidas: r2(salidas) }
+  }
+  const cuentaDe = (id: string) => {
+    const c = db.cuentas!.find((x) => x.id === id)
+    if (!c) throw new Fallo(404, 'NO_ENCONTRADO', 'Cuenta no existe.')
+    puedeVerStand(u, c.standId)
+    return c
+  }
+  if (es('GET', '/stands/:id/cuentas')) {
+    puedeVerStand(u, partes[1])
+    const cuentas = db.cuentas!.filter((c) => c.standId === partes[1]).map(calcular)
+    return ok({ cuentas, sinCuenta: [], totalUsd: r2(cuentas.reduce((s, c) => s + c.saldoUsd, 0)), tasas: tasasMock() })
+  }
+  if (es('POST', '/stands/:id/cuentas')) {
+    puedeVerStand(u, partes[1])
+    const nueva: CuentaDb = { id: `cu-${crypto.randomUUID().slice(0, 6)}`, standId: partes[1], activa: true, ...cuerpo }
+    for (const c of db.cuentas!.filter((x) => x.standId === partes[1])) c.metodos = c.metodos.filter((m) => !nueva.metodos.includes(m))
+    db.cuentas!.push(nueva)
+    return ok(calcular(nueva), 201)
+  }
+  if (es('PATCH', '/cuentas/:id')) {
+    const c = cuentaDe(partes[1])
+    if (cuerpo?.metodos)
+      for (const o of db.cuentas!.filter((x) => x.standId === c.standId && x.id !== c.id)) o.metodos = o.metodos.filter((m) => !cuerpo.metodos.includes(m))
+    Object.assign(c, cuerpo, { moneda: c.moneda })
+    return ok(calcular(c))
+  }
+  if (es('GET', '/cuentas/resumen')) {
+    soloOrganizador(u)
+    const stands = db.stands.map((s) => {
+      const cuentas = db.cuentas!.filter((c) => c.standId === s.id).map(calcular)
+      return { standId: s.id, nombre: s.nombre, cuentas, totalUsd: r2(cuentas.reduce((a, c) => a + c.saldoUsd, 0)) }
+    })
+    return ok({ stands, totalUsd: r2(stands.reduce((a, s) => a + s.totalUsd, 0)) })
+  }
+  if (es('GET', '/cuentas/:id/movimientos')) {
+    const c = cuentaDe(partes[1])
+    const lineas: { tipo: string; fecha: string; concepto: string; monto: number; movimientoId?: string; anulado?: unknown }[] = []
+    for (const v of db.ventas.filter((x) => x.standId === c.standId && !x.anulada)) {
+      for (const p of v.pagos) if (c.metodos.includes(p.metodo)) lineas.push({ tipo: 'cobro', fecha: v.hechaEn, concepto: `Venta #${v.id.slice(0, 6).toUpperCase()}`, monto: p.monto })
+      if (c.esEfectivo) for (const q of v.vuelto) if (q.moneda === c.moneda) lineas.push({ tipo: 'vuelto', fecha: v.hechaEn, concepto: 'Vuelto', monto: -q.monto })
+    }
+    for (const m of db.movimientos!.filter((x) => x.cuentaId === c.id))
+      lineas.push({ tipo: m.tipo, fecha: m.en, concepto: m.concepto, monto: m.monto, movimientoId: m.id, anulado: m.anulado })
+    lineas.sort((a, b) => a.fecha.localeCompare(b.fecha))
+    let saldo = c.saldoInicial
+    const conSaldo = [
+      { tipo: 'inicial', fecha: db.creadosEn!, concepto: 'Saldo inicial', monto: c.saldoInicial, saldo },
+      ...lineas.map((l) => ({ ...l, saldo: (saldo = r2(saldo + (l.anulado ? 0 : l.monto))) })),
+    ]
+    return ok({ cuenta: calcular(c), saldo, lineas: conSaldo.reverse() })
+  }
+  if (es('POST', '/cuentas/:id/movimientos')) {
+    const c = cuentaDe(partes[1])
+    const monto = Number(cuerpo?.monto)
+    if (cuerpo?.tipo === 'retiro' && monto > calcular(c).saldo)
+      throw new Fallo(409, 'SALDO_INSUFICIENTE', `No alcanza: ${c.nombre} tiene ${calcular(c).saldo}.`)
+    const m: MovDb = { id: crypto.randomUUID(), cuentaId: c.id, tipo: cuerpo.tipo, monto: cuerpo.tipo === 'retiro' ? -monto : monto, concepto: cuerpo.concepto, en: ahoraVenezuela(), anulado: null }
+    db.movimientos!.push(m)
+    return ok(m, 201)
+  }
+  if (es('POST', '/cuentas/transferencias')) {
+    const a = cuentaDe(cuerpo.desde)
+    const b = cuentaDe(cuerpo.hacia)
+    const monto = Number(cuerpo.monto)
+    if (monto > calcular(a).saldo) throw new Fallo(409, 'SALDO_INSUFICIENTE', `No alcanza: ${a.nombre} tiene ${calcular(a).saldo}.`)
+    const tm = tasasMock()
+    const llega = cuerpo.montoDestino ?? r2((monto / tm[a.moneda]) * tm[b.moneda])
+    const grupo = crypto.randomUUID()
+    const concepto = cuerpo.concepto ?? `Transferencia ${a.nombre} → ${b.nombre}`
+    const sale: MovDb = { id: crypto.randomUUID(), cuentaId: a.id, tipo: 'transferencia', monto: -monto, concepto, en: ahoraVenezuela(), grupo, anulado: null }
+    const entra: MovDb = { id: crypto.randomUUID(), cuentaId: b.id, tipo: 'transferencia', monto: llega, concepto, en: ahoraVenezuela(), grupo, anulado: null }
+    db.movimientos!.push(sale, entra)
+    return ok({ grupo, sale, entra }, 201)
+  }
+  if (es('POST', '/movimientos/:id/anular')) {
+    const m = db.movimientos!.find((x) => x.id === partes[1])
+    if (!m) throw new Fallo(404, 'NO_ENCONTRADO', 'Movimiento no existe.')
+    const anulado = { en: ahoraVenezuela(), por: u.nombre, motivo: cuerpo?.motivo ?? '' }
+    for (const x of db.movimientos!.filter((y) => y.id === m.id || (m.grupo && y.grupo === m.grupo))) x.anulado = anulado
+    return ok(m)
+  }
+  if (es('GET', '/monedas')) {
+    const base: MonedaConfig[] = [
+      { codigo: 'USD', nombre: 'Dólar', simbolo: 'US$', porUsd: 1, enBs: db.tasa.bsPorUsd, decimales: 2, activa: true, base: true },
+      { codigo: 'BS', nombre: 'Bolívar', simbolo: 'Bs', porUsd: db.tasa.bsPorUsd, enBs: 1, decimales: 2, activa: true, base: true },
+    ]
+    return ok([...base, ...db.monedasExtra!.map((m) => ({ ...m, enBs: r2(db.tasa.bsPorUsd / m.porUsd) }))])
+  }
+  if (es('POST', '/monedas')) {
+    soloOrganizador(u)
+    if (['USD', 'BS', ...db.monedasExtra!.map((m) => m.codigo)].includes(cuerpo.codigo)) throw new Fallo(409, 'MONEDA_REPETIDA', 'Esa moneda ya existe.')
+    const m: MonedaConfig = { ...cuerpo, enBs: 0, decimales: 2, activa: true, base: false }
+    db.monedasExtra!.push(m)
+    return ok(m, 201)
+  }
+  if (es('PUT', '/monedas/:id')) {
+    soloOrganizador(u)
+    const m = db.monedasExtra!.find((x) => x.codigo === partes[1])
+    if (!m) throw new Fallo(409, 'MONEDA_BASE', 'USD y BS no se cambian aquí.')
+    Object.assign(m, cuerpo)
+    return ok(m)
+  }
+  if (es('GET', '/metodos-pago')) {
+    const sid = params.get('standId')
+    return ok([
+      ...CONFIG.metodosPago.map((m) => ({ ...m, activo: true, standId: null })),
+      ...db.metodosExtra!.filter((m) => !m.standId || !sid || m.standId === sid),
+    ])
+  }
+  if (es('POST', '/metodos-pago')) {
+    const m: MetodoPago = { id: `mp-${crypto.randomUUID().slice(0, 6)}`, activo: true, ...cuerpo, standId: u.rol === 'organizador' ? (cuerpo.standId ?? null) : u.standId }
+    db.metodosExtra!.push(m)
+    return ok(m, 201)
+  }
+  if (es('PUT', '/metodos-pago/:id')) {
+    const m = db.metodosExtra!.find((x) => x.id === partes[1])
+    if (!m) throw new Fallo(409, 'METODO_BASE', 'Los métodos de fábrica no se cambian en los datos falsos.')
+    Object.assign(m, cuerpo)
+    return ok(m)
+  }
+  if (es('PATCH', '/pedidos/:id/pago')) {
+    const pedido = db.pedidos.find((p) => p.id === partes[1])
+    if (!pedido?.pagoReportado) throw new Fallo(404, 'NO_ENCONTRADO', 'Ese pedido no tiene pago reportado.')
+    puedeVerStand(u, pedido.standId)
+    Object.assign(pedido.pagoReportado, { estado: cuerpo.estado, motivo: cuerpo.motivo ?? null })
+    return ok(pedido)
+  }
   if (es('POST', '/dispositivos/latido')) {
     const l = cuerpo as Latido
     puedeVerStand(u, l.standId)
@@ -782,6 +930,28 @@ export async function responderFalso(
   db.dispositivos ??= []
   db.sincronizaciones ??= []
   db.creadosEn ??= new Date().toISOString()
+  db.movimientos ??= []
+  db.monedasExtra ??= [{ codigo: 'EUR', nombre: 'Euro', simbolo: '€', porUsd: 0.92, enBs: 0, decimales: 2, activa: true, base: false }]
+  db.metodosExtra ??= []
+  const sinDatos = { banco: null, telefono: null, documento: null, titular: null, correo: null, numeroCuenta: null }
+  db.cuentas ??= db.stands.flatMap((s) => [
+    { id: `cu-${s.id}-usd`, standId: s.id, nombre: 'Caja $', moneda: 'USD', saldoInicial: 0, esEfectivo: true, activa: true, metodos: ['divisas'], datosCobro: sinDatos },
+    { id: `cu-${s.id}-bs`, standId: s.id, nombre: 'Caja Bs', moneda: 'BS', saldoInicial: 0, esEfectivo: true, activa: true, metodos: ['efectivo_bs'], datosCobro: sinDatos },
+    { id: `cu-${s.id}-pm`, standId: s.id, nombre: 'Pago móvil', moneda: 'BS', saldoInicial: 0, esEfectivo: false, activa: true, metodos: ['pago_movil'],
+      datosCobro: { ...sinDatos, banco: 'Banesco (0134)', telefono: '04141234567', documento: 'V-12345678', titular: s.nombre } },
+  ])
+  if (!db.pedidos.some((p) => p.pagoReportado)) {
+    const prod = db.productos.find((p) => p.standId === 'st-cafe') ?? db.productos[0]
+    const total = prod.precioUsd * 2
+    db.pedidos.push({
+      id: 'ped-reportado', numero: 'C-009', standId: prod.standId, estado: 'pendiente',
+      cliente: { nombre: 'Rosa Díaz', telefono: '04241112233' }, nota: null,
+      lineas: [{ productoId: prod.id, nombre: prod.nombre, cantidad: 2, precioUsd: prod.precioUsd, subtotalUsd: total }] as never,
+      totalUsd: total, totalBs: r2(total * db.tasa.bsPorUsd), creadoEn: ahoraVenezuela(), actualizadoEn: ahoraVenezuela(), ventaId: null,
+      pagoReportado: { metodo: 'pago_movil', nombre: 'Pago móvil', moneda: 'BS', monto: r2(total * db.tasa.bsPorUsd), montoUsd: total, faltaUsd: 0,
+        referencia: '004512', banco: 'Mercantil', captura: null, en: ahoraVenezuela(), estado: 'por_verificar', motivo: null },
+    })
+  }
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
     guardar(CLAVES.mock, db)
