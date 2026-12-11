@@ -327,6 +327,8 @@
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-size: 0.62rem;
   font-weight: 750;
+}
+
 /* Panel: pasaporte o premio recién generado */
 .pp-generado {
   display: flex;
