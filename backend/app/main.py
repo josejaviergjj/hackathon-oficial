@@ -11,6 +11,7 @@ from app.db.almacen import almacen
 from app.db.semilla import sembrar
 from app.core.config import TASA_AUTOMATICA
 from app.modules.tasa.service import arrancar_vigia
+from app.core.despierto import mantener_despierto
 from app.modules.auth.router import router as auth_router
 from app.modules.caja.router import router as caja_router
 from app.modules.catalogo.router import router as catalogo_router
@@ -33,6 +34,7 @@ async def ciclo_de_vida(_: FastAPI):
         sembrar(almacen)
     if TASA_AUTOMATICA:
         arrancar_vigia()
+    mantener_despierto()
     yield
 
 
