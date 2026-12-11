@@ -13,5 +13,10 @@ def ver_tasa():
 
 
 @router.put("")
-def cambiar_tasa(datos: TasaIn, _: Usuario = Depends(solo_organizador)):
+def fijar_tasa_a_mano(datos: TasaIn, _: Usuario = Depends(solo_organizador)):
     return service.cambiar_tasa(datos.bsPorUsd)
+
+
+@router.post("/automatica")
+def volver_a_automatica(_: Usuario = Depends(solo_organizador)):
+    return service.actualizar_desde_bcv(forzar_modo_automatico=True)

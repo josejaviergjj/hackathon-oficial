@@ -11,7 +11,9 @@ CLAVE_DE_PRUEBA = "1234"
 
 def sembrar(almacen: Almacen) -> None:
     with almacen.transaccion() as db:
-        db["tasa"] = {"bsPorUsd": 52.5, "actualizadaEn": datetime.now(ZONA).isoformat()}
+        # Valor de respaldo hasta que responda el BCV (se actualiza sola al arrancar).
+        db["tasa"] = {"bsPorUsd": 939.3233, "actualizadaEn": datetime.now(ZONA).isoformat(),
+                      "modo": "automatica", "fuente": "respaldo"}
 
         for uid, nombre, usuario, rol, stand in [
             ("u-admin", "Organización de la feria", "admin", "organizador", None),

@@ -9,6 +9,8 @@ from app.core.config import CORS_ORIGIN
 from app.core.errores import registrar_manejadores
 from app.db.almacen import almacen
 from app.db.semilla import sembrar
+from app.core.config import TASA_AUTOMATICA
+from app.modules.tasa.service import arrancar_vigia
 from app.modules.auth.router import router as auth_router
 from app.modules.config.router import router as config_router
 from app.modules.tasa.router import router as tasa_router
@@ -18,6 +20,8 @@ from app.modules.tasa.router import router as tasa_router
 async def ciclo_de_vida(_: FastAPI):
     if not almacen.cargar():
         sembrar(almacen)
+    if TASA_AUTOMATICA:
+        arrancar_vigia()
     yield
 
 
