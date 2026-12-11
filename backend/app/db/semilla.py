@@ -7,12 +7,14 @@ from app.core.seguridad import cifrar_clave
 from app.db.almacen import Almacen
 
 CLAVE_DE_PRUEBA = "1234"
+#: Sube cuando cambian los datos de prueba: un respaldo de otros datos no se restaura encima.
+VERSION_SEMILLA = 2  # 2 = Gurumis, Sugar Bloom, Amazonas Shop y Pescalo (1 = Arepas y Café)
 
 
 def sembrar(almacen: Almacen) -> None:
     with almacen.transaccion() as db:
         # Para saber si el servidor volvió a arrancar con la semilla (ver módulo respaldo).
-        db["meta"] = {"creadosEn": datetime.now(ZONA).isoformat(), "origen": "semilla"}
+        db["meta"] = {"creadosEn": datetime.now(ZONA).isoformat(), "origen": "semilla", "semilla": VERSION_SEMILLA}
         # Valor de respaldo hasta que responda el BCV (se actualiza sola al arrancar).
         db["tasa"] = {"bsPorUsd": 939.3233, "actualizadaEn": datetime.now(ZONA).isoformat(),
                       "modo": "automatica", "fuente": "respaldo"}
