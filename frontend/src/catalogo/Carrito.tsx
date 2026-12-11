@@ -254,6 +254,23 @@ export function Carrito(props: {
 
             {error && <p className="cw__aviso--error">{error}</p>}
 
+            {!!datosDePago?.length && (
+              <div className="cw-formas">
+                <span>Puedes pagar con</span>
+                <ul>
+                  {datosDePago.map((d) => (
+                    <li key={d.metodo} title={d.ayuda ?? d.nombre}>
+                      <IconoPago dato={d} />
+                      {d.nombre}
+                    </li>
+                  ))}
+                  <li title="Efectivo o tarjeta al retirar">
+                    <IconoPago />
+                    En el stand
+                  </li>
+                </ul>
+              </div>
+            )}
             <div className="cw-panel__acciones">
               <button type="button" className="cw-boton cw-boton--suave" onClick={() => setAbierto(false)}>
                 Seguir viendo
@@ -268,10 +285,35 @@ export function Carrito(props: {
                 {enviando ? 'Enviando…' : 'Pedir al stand'}
               </button>
             </div>
-            <p className="cw-panel__nota">Pagas en el stand al retirar. El precio final es el de la caja.</p>
+            <p className="cw-panel__nota">
+              Pide y paga desde tu teléfono (pago móvil, transferencia, Zelle…) o en el stand al retirar.
+            </p>
           </section>
         </div>
       )}
     </>
+  )
+}
+
+/** Ícono de una forma de pago: teléfono (pago móvil), billete ($ / Zelle…), banco (transferencia) o tienda (en el stand). */
+function IconoPago({ dato }: { dato?: DatoDePago }) {
+  const texto = dato ? `${dato.metodo} ${dato.nombre}`.toLowerCase() : ''
+  const tipo = !dato
+    ? 'stand'
+    : /m[oó]vil|telefono/.test(texto)
+      ? 'movil'
+      : /zelle|paypal|binance|usdt|cripto/.test(texto) || dato.moneda !== 'BS'
+        ? 'divisa'
+        : 'banco'
+  const trazos: Record<string, React.ReactNode> = {
+    movil: <path d="M8 3h8v18H8zM11 18h2" />,
+    divisa: <path d="M12 3v18M16 7.5c-.8-1.2-2.2-1.8-4-1.8-2.3 0-3.8 1.1-3.8 2.8 0 4 7.8 2.2 7.8 6.4 0 1.8-1.6 3-4 3-1.9 0-3.4-.7-4.2-2" />,
+    banco: <path d="M3 9l9-5 9 5M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18" />,
+    stand: <path d="M4 10h16l-1.5-5h-13zM5 10v10h14V10M10 20v-5h4v5" />,
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {trazos[tipo]}
+    </svg>
   )
 }
