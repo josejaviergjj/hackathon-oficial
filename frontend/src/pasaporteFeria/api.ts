@@ -173,3 +173,20 @@ export const getPrograma = () =>
 export const guardarPrograma = (cambios: Partial<Programa>) =>
   pedir<Programa>('PUT', '/pasaporte', cambios, true)
 export const getMiembros = () => pedir<Pasaporte[]>('GET', '/pasaporte/miembros', undefined, true)
+
+// Generar desde el panel: sellos a mano (dan premios al llenar el nivel) y premios.
+export type PremioConDueno = PremioGanado & { cliente: { nombre: string; telefono: string }; tarjetaCodigo: string }
+
+export const buscarPasaporte = (codigo: string) =>
+  pedir<Pasaporte>('GET', `/pasaporte/tarjetas/${id(codigo.trim().toUpperCase())}`, undefined, true)
+export const darSellos = (codigo: string, cantidad: number, motivo: string) =>
+  pedir<Pasaporte & { premiosGanados: string[] }>(
+    'POST', `/pasaporte/tarjetas/${id(codigo.trim().toUpperCase())}/sellos`, { cantidad, motivo }, true)
+export const verPremio = (codigo: string) =>
+  pedir<PremioConDueno>('GET', `/pasaporte/premios/${id(codigo.trim().toUpperCase())}`, undefined, true)
+export const entregarPremio = (codigo: string) =>
+  pedir<PremioConDueno>('POST', `/pasaporte/premios/${id(codigo.trim().toUpperCase())}/entregar`, undefined, true)
+
+/** Dirección de la app del visitante para un pasaporte (lo que abre su QR). */
+export const urlMiPasaporte = (llave: string) =>
+  `https://hackathon-oficial.vercel.app/pasaporte/${encodeURIComponent(llave)}`
