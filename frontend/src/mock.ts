@@ -52,6 +52,7 @@ interface Db {
   movimientos?: MovDb[]
   monedasExtra?: MonedaConfig[]
   metodosExtra?: MetodoPago[]
+  archivados?: { stand: Stand; ventas: number; en: string }[]
 }
 type CuentaDb = Omit<Cuenta, 'nombresMetodos' | 'saldo' | 'saldoUsd' | 'entradas' | 'salidas'>
 type MovDb = { id: string; cuentaId: string; tipo: 'ingreso' | 'retiro' | 'transferencia'; monto: number; concepto: string; en: string; grupo?: string; anulado: null | { en: string; por: string; motivo: string } }
@@ -469,6 +470,10 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     db.usuarios.push({ id: `u-${usuario}`, nombre, usuario, rol: 'emprendedor', standId: stand.id, clave: '1234' })
     return ok(stand, 201)
   }
+  if (es('GET', '/stands/archivados')) {
+    soloOrganizador(u)
+    return ok((db.archivados ?? []).map((a) => ({ standId: a.stand.id, nombre: a.stand.nombre, ventas: a.ventas, en: a.en })))
+  }
   if (es('GET', '/stands/:id')) {
     puedeVerStand(u, partes[1])
     const stand = db.stands.find((s) => s.id === partes[1])
@@ -725,6 +730,23 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     if (!m) throw new Fallo(409, 'METODO_BASE', 'Los métodos de fábrica no se cambian en los datos falsos.')
     Object.assign(m, cuerpo)
     return ok(m)
+  }
+  if (es('DELETE', '/stands/:id')) {
+    soloOrganizador(u)
+    const s = db.stands.find((x) => x.id === partes[1])
+    if (!s) throw new Fallo(404, 'NO_ENCONTRADO', 'Stand no existe.')
+    const ventas = db.ventas.filter((v) => v.standId === s.id).length
+    db.stands = db.stands.filter((x) => x.id !== s.id)
+    if (ventas) (db.archivados ??= []).push({ stand: s, ventas, en: new Date().toISOString() })
+    return ok({ ok: true, modo: ventas ? 'archivado' : 'borrado', ventas })
+  }
+  if (es('POST', '/stands/:id/restaurar')) {
+    soloOrganizador(u)
+    const a = (db.archivados ?? []).find((x) => x.stand.id === partes[1])
+    if (!a) throw new Fallo(404, 'NO_ENCONTRADO', 'No está archivado.')
+    db.archivados = db.archivados!.filter((x) => x !== a)
+    db.stands.push(a.stand)
+    return ok(a.stand)
   }
   if (es('PATCH', '/pedidos/:id/pago')) {
     const pedido = db.pedidos.find((p) => p.id === partes[1])

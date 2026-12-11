@@ -86,6 +86,7 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
   const { enLinea } = useRed()
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [exito, setExito] = useState<string | null>(null)
 
   async function cambiar(p: Pedido, estado: 'cancelado') {
     if (!confirm(`¿Cancelar el pedido ${p.numero} de ${p.cliente.nombre}?`)) return
@@ -107,6 +108,7 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
     <div className="pedidos">
       {!enLinea && <p className="aviso">Sin conexión: los pedidos no se actualizan. Cobrar funciona igual; Cancelar necesita internet.</p>}
       {error && <p className="error">{error}</p>}
+      {exito && <p className="exito">{exito}</p>}
       {pedidos.map((p) => (
         <article key={p.id} className={`tarjeta pedido pedido--${p.estado} ${cobrandoId === p.id ? 'pedido--cobrando' : ''}`}>
           <header className="pedido__cabecera">
@@ -133,8 +135,15 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
               onRevisar={async (estado, motivo) => {
                 setOcupado(p.id)
                 setError(null)
+                setExito(null)
                 try {
-                  await revisarPagoPedido(p.id, estado, motivo)
+                  const r = await revisarPagoPedido(p.id, estado, motivo)
+                  if (estado === 'verificado')
+                    setExito(
+                      r.estado === 'cobrado'
+                        ? `Pago de ${p.numero} verificado: el pedido quedó cobrado y bajó el stock.`
+                        : `Pago de ${p.numero} verificado. Falta cobrar el resto en la caja.`,
+                    )
                 } catch (e) {
                   setError(mensajeDeError(e))
                 } finally {

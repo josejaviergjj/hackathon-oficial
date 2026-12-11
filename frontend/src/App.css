@@ -2299,3 +2299,29 @@ a.whatsapp {
   border-radius: var(--radio);
   box-shadow: var(--sombra-alta);
 }
+
+.formulario__casillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+}
+.formulario.formulario__nueva > strong {
+  font-size: 0.95rem;
+}
+
+.archivados {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.archivados h3 {
+  margin: 0;
+}
+.archivados__fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { crearStand, getStands, mensajeDeError } from '../api'
+import { borrarStand, crearStand, getStands, getStandsArchivados, mensajeDeError, restaurarStand } from '../api'
 import { useRed } from '../red'
 import type { Stand } from '../tipos'
 import { TarjetaDemo } from './Respaldo'
@@ -11,11 +11,44 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
   const [nombre, setNombre] = useState('')
   const [usuario, setUsuario] = useState('')
   const [mensaje, setMensaje] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null)
+  const [archivados, setArchivados] = useState<{ standId: string; nombre: string; ventas: number; en: string }[]>([])
 
-  const cargar = () =>
-    getStands()
+  const cargar = () => {
+    getStandsArchivados()
+      .then(setArchivados)
+      .catch(() => setArchivados([]))
+    return getStands()
       .then(setStands)
       .catch((e) => setMensaje({ tipo: 'error', texto: mensajeDeError(e) }))
+  }
+
+  async function borrar(s: Stand) {
+    if (!confirm(`¿Borrar el stand «${s.nombre}»? Si ya vendió, se archiva: sale de la feria y del login, pero sus ventas siguen en el reporte y se puede recuperar.`)) return
+    setMensaje(null)
+    try {
+      const r = await borrarStand(s.id)
+      setMensaje({
+        tipo: 'exito',
+        texto: r.modo === 'archivado'
+          ? `«${s.nombre}» se archivó: sus ${r.ventas} ventas siguen en el reporte. Puedes recuperarlo abajo.`
+          : `«${s.nombre}» se borró (no tenía ventas).`,
+      })
+      cargar()
+    } catch (e) {
+      setMensaje({ tipo: 'error', texto: mensajeDeError(e) })
+    }
+  }
+
+  async function recuperar(id: string, nombre: string) {
+    setMensaje(null)
+    try {
+      await restaurarStand(id)
+      setMensaje({ tipo: 'exito', texto: `«${nombre}» volvió a la feria.` })
+      cargar()
+    } catch (e) {
+      setMensaje({ tipo: 'error', texto: mensajeDeError(e) })
+    }
+  }
 
   useEffect(() => {
     if (enLinea) cargar()
@@ -59,10 +92,31 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
               <strong>{s.nombre}</strong>
               <div className="muted pequeno">{s.emprendedor} · {s.id}</div>
             </div>
-            <button onClick={() => onVerReporte(s.id)}>Reporte del día</button>
+            <div className="acciones">
+              <button onClick={() => onVerReporte(s.id)}>Reporte del día</button>
+              <button className="peligro" disabled={!enLinea} onClick={() => borrar(s)}>Borrar</button>
+            </div>
           </div>
         ))}
       </div>
+
+      {archivados.length > 0 && (
+        <section className="tarjeta archivados">
+          <h3>Archivados</h3>
+          <p className="muted pequeno">Stands borrados que ya habían vendido: sus ventas siguen contando en el reporte general.</p>
+          {archivados.map((a) => (
+            <div key={a.standId} className="archivados__fila">
+              <div>
+                <strong>{a.nombre}</strong>
+                <div className="muted pequeno">
+                  {a.ventas} venta{a.ventas === 1 ? '' : 's'} · archivado {new Date(a.en).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}
+                </div>
+              </div>
+              <button disabled={!enLinea} onClick={() => recuperar(a.standId, a.nombre)}>Recuperar</button>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   )
 }
