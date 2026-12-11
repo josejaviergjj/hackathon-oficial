@@ -11,6 +11,8 @@ CLAVE_DE_PRUEBA = "1234"
 
 def sembrar(almacen: Almacen) -> None:
     with almacen.transaccion() as db:
+        # Para saber si el servidor volvió a arrancar con la semilla (ver módulo respaldo).
+        db["meta"] = {"creadosEn": datetime.now(ZONA).isoformat(), "origen": "semilla"}
         # Valor de respaldo hasta que responda el BCV (se actualiza sola al arrancar).
         db["tasa"] = {"bsPorUsd": 939.3233, "actualizadaEn": datetime.now(ZONA).isoformat(),
                       "modo": "automatica", "fuente": "respaldo"}

@@ -12,6 +12,8 @@ from app.db.semilla import sembrar
 from app.core.config import TASA_AUTOMATICA
 from app.modules.tasa.service import arrancar_vigia
 from app.core.despierto import mantener_despierto
+from app.modules.respaldo.router import router as respaldo_router
+from app.modules.respaldo.service import info_datos
 from app.modules.auth.router import router as auth_router
 from app.modules.caja.router import router as caja_router
 from app.modules.catalogo.router import router as catalogo_router
@@ -52,12 +54,15 @@ api = APIRouter(prefix="/api")
 
 @api.get("/health", tags=["sistema"])
 def health():
-    return {"ok": True}
+    # `datos.creadosEn` cambia si el servidor volvió a arrancar con la semilla:
+    # el panel del organizador lo compara con su respaldo para devolverlo.
+    with almacen.leer() as db:
+        return {"ok": True, "datos": info_datos(db)}
 
 
 for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router, sincronizacion_router, ventas_router,
                reportes_router, publico_router, catalogo_web_router, caja_router, pedidos_router, pasaporte_router,
-               dispositivos_router):
+               dispositivos_router, respaldo_router):
     api.include_router(modulo)
 
 app.include_router(api)
