@@ -26,14 +26,21 @@ puede dar vuelto); `pideReferencia` = trae número de comprobante (pago móvil,
 Zelle…) y se vigila que no se repita. Los hay generales (del organizador, para
 todos los stands) y propios de un stand (`standId`).
 
-Los tres de siempre (efectivo_bs, divisas, pago_movil) vienen de fábrica, así
-que los datos viejos siguen funcionando sin migrar nada. No se borran: se
+Vienen de fábrica los de una feria venezolana (efectivo Bs, divisas, pago
+móvil, punto de venta, transferencia, Biopago, Zelle, Binance, PayPal, Cashea),
+así los datos viejos siguen funcionando sin migrar nada. No se borran: se
 desactivan (`activo: false`), porque hay ventas que los nombran.
+
+`aDistancia` = el comprador puede pagarlo desde su teléfono (pago móvil,
+transferencia, Zelle, Binance…): esos son los que el catálogo del QR muestra con
+los datos de la cuenta, y los que el comprador puede reportar. Un punto de venta
+o Biopago necesitan estar frente a la caja.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from app.core.deps import Usuario, exigir_acceso_al_stand
 from app.core.errores import ErrorDeNegocio, SinPermiso
@@ -44,16 +51,37 @@ BASE = ("USD", "BS")
 MONEDAS_DE_FABRICA = {
     "USD": {"codigo": "USD", "nombre": "Dólar", "simbolo": "$", "decimales": 2, "activa": True},
     "BS": {"codigo": "BS", "nombre": "Bolívar", "simbolo": "Bs", "decimales": 2, "activa": True},
+    # Para Binance Pay. Su tasa la ajusta el organizador (por defecto 1 USDT = 1 $).
+    "USDT": {"codigo": "USDT", "nombre": "Tether (USDT)", "simbolo": "USDT", "decimales": 2, "activa": True,
+             "porUsd": 1.0},
 }
 
-METODOS_DE_FABRICA = {
-    "efectivo_bs": {"id": "efectivo_bs", "nombre": "Efectivo Bs", "moneda": "BS", "daVuelto": True,
-                    "pideReferencia": False, "activo": True, "standId": None},
-    "divisas": {"id": "divisas", "nombre": "Divisas ($)", "moneda": "USD", "daVuelto": True,
-                "pideReferencia": False, "activo": True, "standId": None},
-    "pago_movil": {"id": "pago_movil", "nombre": "Pago móvil", "moneda": "BS", "daVuelto": False,
-                   "pideReferencia": True, "activo": True, "standId": None},
-}
+def _de_fabrica(id_metodo: str, nombre: str, moneda: str, efectivo: bool, referencia: bool, distancia: bool,
+                activo: bool = True, ayuda: str | None = None) -> dict:
+    return {"id": id_metodo, "nombre": nombre, "moneda": moneda, "daVuelto": efectivo, "pideReferencia": referencia,
+            "aDistancia": distancia, "activo": activo, "standId": None, "ayuda": ayuda, "deFabrica": True}
+
+
+METODOS_DE_FABRICA = {m["id"]: m for m in (
+    _de_fabrica("efectivo_bs", "Efectivo Bs", "BS", True, False, False),
+    _de_fabrica("divisas", "Divisas ($)", "USD", True, False, False),
+    _de_fabrica("pago_movil", "Pago móvil", "BS", False, True, True,
+                ayuda="Banco, teléfono y cédula del stand. Referencia: los últimos dígitos del comprobante."),
+    _de_fabrica("punto_venta", "Punto de venta", "BS", False, True, False,
+                ayuda="Tarjeta de débito en el punto. Referencia: el número de aprobación del ticket."),
+    _de_fabrica("transferencia_bs", "Transferencia Bs", "BS", False, True, True,
+                ayuda="Transferencia del mismo banco u otro. Referencia del comprobante."),
+    _de_fabrica("biopago", "Biopago BDV", "BS", False, True, False, activo=False,
+                ayuda="Pago con huella en el lector del Banco de Venezuela."),
+    _de_fabrica("zelle", "Zelle", "USD", False, True, True,
+                ayuda="Correo y titular de la cuenta Zelle. Referencia: el código de confirmación."),
+    _de_fabrica("binance", "Binance Pay", "USDT", False, True, True,
+                ayuda="Pay ID o correo de Binance. Referencia: el ID de la orden."),
+    _de_fabrica("paypal", "PayPal", "USD", False, True, True, activo=False,
+                ayuda="Correo de PayPal. Referencia: el ID de la transacción."),
+    _de_fabrica("cashea", "Cashea", "USD", False, True, False, activo=False,
+                ayuda="Compra financiada en cuotas desde la app Cashea. Referencia: el número de orden."),
+)}
 
 
 # ─── Lectura (sirven con el candado ya puesto: el candado es reentrante) ─────
@@ -69,6 +97,8 @@ def todas_las_monedas(db: dict) -> dict[str, dict]:
     for codigo, guardada in (db.get("monedas") or {}).items():
         monedas[codigo] = {**monedas.get(codigo, {}), **guardada}
     monedas["USD"]["porUsd"] = 1.0
+    for m in monedas.values():
+        m.setdefault("porUsd", 1.0)
     monedas["BS"]["porUsd"] = bs
     for m in monedas.values():
         m["enBs"] = round(bs / m["porUsd"], 6)
@@ -84,6 +114,10 @@ def todos_los_metodos(db: dict) -> dict[str, dict]:
     metodos = {i: dict(m) for i, m in METODOS_DE_FABRICA.items()}
     for id_metodo, guardado in (db.get("metodos") or {}).items():
         metodos[id_metodo] = {**metodos.get(id_metodo, {}), **guardado}
+    for m in metodos.values():  # los creados antes de que existiera el campo
+        m.setdefault("aDistancia", m["pideReferencia"])
+        m.setdefault("ayuda", None)
+        m.setdefault("deFabrica", False)
     return metodos
 
 
@@ -186,7 +220,8 @@ def crear_metodo(usuario: Usuario, datos: dict) -> dict:
     if usuario["rol"] != "organizador" and stand_id is None:
         stand_id = usuario.get("standId")  # el emprendedor crea para su stand
     _puede_tocar(usuario, stand_id)
-    base = re.sub(r"[^a-z0-9]+", "_", datos["nombre"].lower()).strip("_")[:24] or "metodo"
+    sin_tildes = unicodedata.normalize("NFKD", datos["nombre"]).encode("ascii", "ignore").decode()
+    base = re.sub(r"[^a-z0-9]+", "_", sin_tildes.lower()).strip("_")[:24] or "metodo"
     with almacen.transaccion() as db:
         if stand_id and stand_id not in db["stands"]:
             raise ErrorDeNegocio("Ese stand no existe.", "NO_ENCONTRADO", 404)
@@ -197,11 +232,44 @@ def crear_metodo(usuario: Usuario, datos: dict) -> dict:
         id_metodo, n = base, 2
         while id_metodo in existentes:
             id_metodo, n = f"{base}_{n}", n + 1
+        referencia = bool(datos.get("pideReferencia"))
         nuevo = {"id": id_metodo, "nombre": datos["nombre"].strip(), "moneda": moneda,
-                 "daVuelto": bool(datos.get("daVuelto")), "pideReferencia": bool(datos.get("pideReferencia")),
-                 "activo": datos.get("activo", True), "standId": stand_id}
+                 "daVuelto": bool(datos.get("daVuelto")), "pideReferencia": referencia,
+                 "aDistancia": referencia if datos.get("aDistancia") is None else bool(datos["aDistancia"]),
+                 "activo": datos.get("activo", True), "standId": stand_id,
+                 "ayuda": (datos.get("ayuda") or "").strip() or None, "deFabrica": False}
         db.setdefault("metodos", {})[id_metodo] = nuevo
-        return dict(nuevo)
+        cobro = {k: v for k, v in (datos.get("datosCobro") or {}).items() if v}
+        if cobro or datos.get("cuentaId"):
+            _a_su_cuenta(db, usuario, nuevo, stand_id or datos.get("cuentaStandId"), datos.get("cuentaId"), cobro)
+        return {**nuevo, "cuentaId": _cuenta_del_metodo(db, id_metodo, stand_id or datos.get("cuentaStandId"))}
+
+
+def _cuenta_del_metodo(db: dict, id_metodo: str, stand_id: str | None) -> str | None:
+    return next((c["id"] for c in db["cuentas"].values()
+                 if c["standId"] == stand_id and id_metodo in c["metodos"]), None) if stand_id else None
+
+
+def _a_su_cuenta(db: dict, usuario: Usuario, metodo: dict, stand_id: str | None, cuenta_id: str | None,
+                 cobro: dict) -> None:
+    """Crear el método y dejarlo listo para cobrar: en una cuenta del stand con sus datos de cobro."""
+    from app.modules.cuentas import service as cuentas  # aquí para no importar en círculo
+    if not stand_id:
+        raise ErrorDeNegocio("Para guardar datos de cobro, indica el stand (cuentaStandId).", "METODO_INVALIDO")
+    exigir_acceso_al_stand(usuario, stand_id)
+    cuentas.asegurar_iniciales(db, stand_id)
+    cuenta = db["cuentas"].get(cuenta_id or "")
+    if cuenta_id and (not cuenta or cuenta["standId"] != stand_id):
+        raise ErrorDeNegocio("Esa cuenta no es de este stand.", "NO_ENCONTRADO", 404)
+    if not cuenta:
+        nombre = metodo["nombre"]
+        if any(c["nombre"].lower() == nombre.lower() for c in db["cuentas"].values() if c["standId"] == stand_id):
+            nombre = f"{nombre} ({metodo['moneda']})"
+        cuenta = cuentas._nueva(stand_id, nombre, metodo["moneda"], 0.0, metodo["daVuelto"], [], {})
+        db["cuentas"][cuenta["id"]] = cuenta
+    if cobro:
+        cuenta["datosCobro"] = {k: (cobro.get(k) or "").strip() or None for k in cuentas.DATOS_DE_COBRO}
+    cuentas._asignar_metodos(db, cuenta, [*cuenta["metodos"], metodo["id"]])
 
 
 def editar_metodo(usuario: Usuario, id_metodo: str, datos: dict) -> dict:
@@ -211,7 +279,7 @@ def editar_metodo(usuario: Usuario, id_metodo: str, datos: dict) -> dict:
             raise ErrorDeNegocio("Ese método de pago no existe.", "NO_ENCONTRADO", 404)
         _puede_tocar(usuario, actual["standId"])
         cambios = {k: v for k, v in datos.items()
-                   if k in ("nombre", "daVuelto", "pideReferencia", "activo") and v is not None}
+                   if k in ("nombre", "daVuelto", "pideReferencia", "aDistancia", "activo", "ayuda") and v is not None}
         if datos.get("moneda"):
             # Cambiar la moneda de un método ya usado desordenaría los reportes: mejor crear otro.
             raise ErrorDeNegocio("La moneda de un método no se cambia: crea otro método y desactiva este.",

@@ -25,8 +25,13 @@ class MetodoIn(BaseModel):
     moneda: str = Field(min_length=2, max_length=6)
     daVuelto: bool = Field(default=False, description="Es efectivo: entra al cajón y puede dar vuelto")
     pideReferencia: bool = Field(default=False, description="Trae número de comprobante (pago móvil, Zelle…)")
+    aDistancia: bool | None = Field(default=None, description="El comprador lo paga desde su teléfono (sale en el QR). Por defecto = pideReferencia")
+    ayuda: str | None = Field(default=None, max_length=160, description="Cómo se paga, para el cajero y el comprador")
     activo: bool = True
     standId: str | None = Field(default=None, description="Vacío = para todos los stands (solo el organizador)")
+    datosCobro: dict[str, str | None] | None = Field(default=None, description="Banco, teléfono, documento, titular, correo, numeroCuenta: crea su cuenta y la deja lista")
+    cuentaId: str | None = Field(default=None, description="O meterlo en una cuenta que ya existe")
+    cuentaStandId: str | None = Field(default=None, description="Stand de la cuenta, si el método es general")
 
 
 class MetodoCambio(BaseModel):
@@ -34,4 +39,6 @@ class MetodoCambio(BaseModel):
     moneda: str | None = None
     daVuelto: bool | None = None
     pideReferencia: bool | None = None
+    aDistancia: bool | None = None
+    ayuda: str | None = Field(default=None, max_length=160)
     activo: bool | None = None
