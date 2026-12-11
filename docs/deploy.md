@@ -8,13 +8,17 @@ Objetivo: que el jurado pueda abrir una URL pública con el proyecto funcionando
 | Frontend | Vercel (equipo `hackatom`, proyecto `hackathon-frontend`, cuenta de Charlin) | `frontend/` | https://hackathon-frontend-azure-delta.vercel.app |
 | Backend | Render (cuenta de José Javier) | `backend/` | https://hackathon-backend-ln8b.onrender.com/api |
 
-> **Estado actual:** el frontend se publicó con la CLI (plan B del paso 5), así
-> que **no se publica solo con cada push**. Para publicar cambios del frontend:
-> `cd frontend && npx vercel --prod` (desde el PC de Charlin, que tiene la sesión
-> de Vercel). Para que sea automático: en Vercel → Account Settings →
-> Authentication → conectar **GitHub** (`charlincharlin`), y luego
-> `npx vercel git connect` desde la raíz del repo y poner Root Directory =
-> `frontend` en Settings del proyecto.
+> **Estado actual:** el frontend se publicó con la CLI (plan B del paso 5) y
+> todavía **no se publica solo con cada push**. Para publicar cambios del
+> frontend, desde la **raíz del repo** en el PC de Charlin (que tiene la sesión
+> de Vercel): `npx vercel --prod`. El proyecto ya tiene Root Directory =
+> `frontend`, así que **no** hay que hacer `cd frontend` (fallaría).
+>
+> Para que sea automático falta una cosa: que José Javier instale la app de
+> Vercel en su cuenta para este repo (https://github.com/apps/vercel →
+> Configure → `josejaviergjj` → Only select repositories → `hackathon-oficial`).
+> Después, desde la raíz: `npx vercel git connect`. La cuenta de Vercel de
+> Charlin ya tiene GitHub conectado.
 
 ---
 
