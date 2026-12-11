@@ -1527,3 +1527,31 @@ a.whatsapp {
     transition: none !important;
   }
 }
+
+/* Teléfono: dos productos por fila y carrito sin pegarse arriba */
+@media (max-width: 600px) {
+  .grilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .producto-caja {
+    padding: 0.75rem;
+  }
+  .producto-caja__emoji {
+    width: 2.5rem;
+    height: 2.5rem;
+    font-size: 1.35rem;
+  }
+  .carrito {
+    position: static;
+  }
+  .cabecera .interruptor {
+    font-size: 0;
+    gap: 0;
+  }
+  .cabecera .interruptor::after {
+    content: 'Simular';
+    font-size: 0.8rem;
+    margin-left: 0.3rem;
+  }
+}
