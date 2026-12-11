@@ -69,3 +69,29 @@ URL: **https://hackathon-oficial.vercel.app** · usuarios de prueba: `admin`, `a
 | ¿Qué pasa si cambia la tasa? | Cada venta guarda la tasa con la que se cobró; el reporte de hoy no cambia mañana. |
 | ¿Y si cambian los métodos de pago? | Vienen de `GET /config`, no están fijos en el código. |
 | ¿Qué no funciona todavía? | (decir con honestidad lo que falte el día de la demo) |
+
+---
+
+## Prueba del giro: el último producto en dos pestañas
+
+Hacerla **antes** de la demo, en la URL pública. El producto preparado para esto es
+**"Última torta de chocolate"** del stand `st-cafe` (stock 1).
+
+1. Abrir dos pestañas (o un navegador normal y uno en incógnito) y entrar como `cafe` en las dos.
+2. Esperar a que las dos carguen el catálogo (stock local de la torta = 1).
+3. Activar **"Simular sin internet"** en las dos.
+4. Vender la torta en la pestaña A y luego en la pestaña B.
+   - Esperado: en cada pestaña la venta queda en la cola y la torta pasa a stock 0
+     (en esa misma pestaña ya no deja venderla otra vez).
+5. Desactivar el interruptor en A → sincroniza → `creada`.
+6. Desactivar el interruptor en B → sincroniza → **`rechazada` con `SIN_STOCK`**, y la
+   app se lo muestra al vendedor (no desaparece en silencio).
+7. Repetir la sincronización en A (o recargar con la cola) → `ya_existia`, no se duplica.
+8. Entrar como `admin` → reporte: **1 sola venta** de la torta.
+
+| Resultado | Fecha / hora | Quién probó | Notas |
+|---|---|---|---|
+| ☐ OK ☐ Falla | | | |
+
+> Después de la prueba la torta queda sin stock: para la demo, subirle el stock
+> (PATCH del producto) o reiniciar los datos del backend.
