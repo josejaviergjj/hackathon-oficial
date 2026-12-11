@@ -2,13 +2,14 @@
 // caja del stand (POST /publico/stands/:id/pedidos). Luego muestra el número
 // del pedido y su estado, que se refresca solo.
 import { useEffect, useState } from 'react'
-import { crearPedido, getPedidoPublico, type EstadoPedido, type Moneda, type Pedido, type ProductoPublico } from './api'
+import { crearPedido, getPedidoPublico, type DatoDePago, type EstadoPedido, type Moneda, type Pedido, type ProductoPublico } from './api'
+import { ReportarPago } from './ReportarPago'
 import { bs, usd } from './formato'
 
 export type Cantidades = Record<string, number>
 
 const TEXTO_ESTADO: Record<EstadoPedido, string> = {
-  pendiente: 'Recibido. Acércate al stand con tu número: te lo cobran y te lo entregan.',
+  pendiente: 'Recibido. Paga aquí desde tu teléfono o en el stand con tu número.',
   aceptado: 'Aceptado: lo están preparando.',
   listo: '¡Listo! Acércate al stand a pagarlo y retirarlo.',
   cobrado: 'Pagado. ¡Buen provecho!',
@@ -28,8 +29,10 @@ export function Carrito(props: {
   /** Número de WhatsApp del stand si acepta pedidos por ahí; si no, null. */
   whatsapp: string | null
   nombreStand: string
+  /** Datos de cobro del stand para pagar desde el teléfono. */
+  datosDePago?: DatoDePago[]
 }) {
-  const { standId, productos, tasa, monedas, cantidades, setCantidades, whatsapp, nombreStand } = props
+  const { standId, productos, tasa, monedas, cantidades, setCantidades, whatsapp, nombreStand, datosDePago } = props
   const [abierto, setAbierto] = useState(false)
   const [nombre, setNombre] = useState('')
   const [telefono, setTelefono] = useState('')
@@ -123,6 +126,7 @@ export function Carrito(props: {
           <span className="cw-pedido__numero">Pedido {pedido.numero}</span>
           <span>{TEXTO_ESTADO[pedido.estado]}</span>
           <span className="cw-pedido__total">{precio(pedido.totalUsd)}</span>
+          <ReportarPago pedido={pedido} standId={standId} datos={datosDePago} onActualizado={setPedido} />
           {cerrado && (
             <button type="button" className="cw-boton cw-boton--suave" onClick={nuevoPedido}>
               Hacer otro pedido

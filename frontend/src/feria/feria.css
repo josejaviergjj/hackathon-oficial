@@ -406,13 +406,33 @@
   padding: 0.75rem 0.9rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
-.fe-pedido div {
+.fe-pedido {
+  flex-direction: column;
+  align-items: stretch;
+}
+.fe-pedido__fila {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.fe-pedido__fila > div {
   display: grid;
   flex: 1;
   font-size: 0.88rem;
 }
-.fe-pedido div span {
+.fe-pedido__fila > div span {
   color: var(--fe-suave);
+}
+.fe-pedido__pagar {
+  justify-self: start;
+  align-self: flex-start;
+  font-size: 0.9rem;
+}
+.fe-pedido--pagando {
+  grid-column: 1 / -1;
+}
+.fe-pedido .rp {
+  margin-top: 0.25rem;
 }
 .fe-pedido--listo {
   border-left-color: #16a34a;

@@ -1,0 +1,175 @@
+/* Pago del comprador (catálogo del QR y página de la feria). Toma el color del stand o de la feria. */
+.rp {
+  --rp-color: var(--cw-color, var(--fe-color, #c2410c));
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.75rem;
+  padding: 0.9rem;
+  border-radius: 14px;
+  background: #fff;
+  color: #1c1917;
+  border: 1px solid #e7e5e4;
+  text-align: left;
+  font-size: 0.92rem;
+}
+.rp--por_verificar {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+.rp--verificado {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+.rp--rechazado {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+.rp-cabeza {
+  display: grid;
+  gap: 0.5rem;
+}
+.rp-metodos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.rp-metodo {
+  border: 1px solid #d6d3d1;
+  background: #fff;
+  color: #1c1917;
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.rp-metodo--activo {
+  background: var(--rp-color);
+  border-color: var(--rp-color);
+  color: #fff;
+}
+.rp-monto {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--rp-color) 10%, #fff);
+}
+.rp-monto strong {
+  font-size: 1.3rem;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rp-datos {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+}
+.rp-datos div {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #f5f5f4;
+}
+.rp-datos dt {
+  color: #78716c;
+  font-size: 0.82rem;
+}
+.rp-datos dd {
+  margin: 0;
+  font-weight: 600;
+  word-break: break-all;
+}
+.rp-copiar {
+  border: 1px solid #d6d3d1;
+  background: #fff;
+  color: #1c1917;
+  border-radius: 8px;
+  padding: 0.25rem 0.6rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.rp-suave {
+  margin: 0;
+  color: #78716c;
+  font-size: 0.85rem;
+}
+.rp-form {
+  display: grid;
+  gap: 0.55rem;
+  padding-top: 0.7rem;
+  border-top: 1px dashed #d6d3d1;
+}
+.rp-form label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.rp-form input:not([type='file']) {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d6d3d1;
+  border-radius: 10px;
+  background: #fff;
+  color: #1c1917;
+}
+.rp-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.rp-captura {
+  position: relative;
+  display: grid !important;
+  place-items: center;
+  min-height: 64px;
+  border: 1.5px dashed #d6d3d1;
+  border-radius: 10px;
+  color: #78716c;
+  cursor: pointer;
+  overflow: hidden;
+}
+.rp-captura img {
+  max-height: 160px;
+  max-width: 100%;
+}
+.rp-captura input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rp-error {
+  margin: 0;
+  color: #b91c1c;
+  background: #fef2f2;
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  font-weight: 600;
+}
+.rp-boton {
+  border: 1px solid #d6d3d1;
+  background: #fff;
+  color: #1c1917;
+  border-radius: 10px;
+  padding: 0.55rem 0.9rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  justify-self: start;
+}
+.rp-boton--principal {
+  justify-self: stretch;
+  background: var(--rp-color);
+  border-color: var(--rp-color);
+  color: #fff;
+  padding: 0.75rem;
+}
+.rp-boton:disabled {
+  opacity: 0.6;
+}

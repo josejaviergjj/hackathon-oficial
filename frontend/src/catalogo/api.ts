@@ -54,6 +54,8 @@ export interface ProductoPublico {
 export interface CatalogoPublico {
   stand: { id: string; nombre: string }
   tasa: number
+  /** Cuentas del stand con datos para que el comprador pague (pago móvil, Zelle…). */
+  datosDePago?: DatoDePago[]
   personalizacion?: Personalizacion
   productos: ProductoPublico[]
 }
@@ -114,6 +116,43 @@ export interface Pedido {
   creadoEn: string
   actualizadoEn: string
   ventaId: string | null
+  pagoReportado?: PagoReportadoPublico | null
+}
+
+export interface DatoDePago {
+  metodo: string
+  nombre: string
+  moneda: string
+  ayuda?: string
+  cuenta?: string
+  banco?: string | null
+  telefono?: string | null
+  documento?: string | null
+  titular?: string | null
+  correo?: string | null
+  numeroCuenta?: string | null
+}
+
+export interface PagoReportadoPublico {
+  metodo: string
+  nombre: string
+  moneda: string
+  monto: number
+  montoUsd: number
+  faltaUsd: number
+  referencia: string
+  banco: string | null
+  estado: 'por_verificar' | 'verificado' | 'rechazado'
+  motivo: string | null
+}
+
+export interface PagoNuevo {
+  metodo: string
+  referencia: string
+  monto: number
+  banco?: string
+  telefono?: string
+  captura?: string
 }
 
 export interface PedidoNuevo {
@@ -190,6 +229,8 @@ export const crearPedido = (standId: string, pedido: PedidoNuevo) =>
   pedir<Pedido>('POST', `/publico/stands/${id(standId)}/pedidos`, { cuerpo: pedido })
 export const getPedidoPublico = (pedidoId: string) =>
   pedir<Pedido>('GET', `/publico/pedidos/${id(pedidoId)}`)
+export const reportarPago = (pedidoId: string, pago: PagoNuevo) =>
+  pedir<Pedido>('POST', `/publico/pedidos/${id(pedidoId)}/pago`, { cuerpo: pago })
 export const getOpcionesCatalogo = () => pedir<OpcionesCatalogo>('GET', '/catalogo-web/temas')
 
 // Del panel (con la sesión guardada por la caja)

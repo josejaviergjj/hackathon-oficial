@@ -4,11 +4,12 @@ import { Monograma } from '../monograma'
 import type { Pedido } from '../catalogo/api'
 import { ErrorFeria, getFeria, getPedido, pedirEnFeria, type DatosFeria, type PedidoFeria, type ProductoFeria } from './api'
 import './feria.css'
+import { ReportarPago } from '../catalogo/ReportarPago'
 
 const CLAVE_CARRITO = 'feria.carrito'
 const CLAVE_PEDIDOS = 'feria.misPedidos'
 const ESTADO: Record<Pedido['estado'], string> = {
-  pendiente: 'Recibido: pasa por el stand a pagar',
+  pendiente: 'Recibido: paga desde aquí o en el stand',
   aceptado: 'Lo están preparando',
   listo: 'Listo: pasa a buscarlo',
   cobrado: 'Pagado. ¡Buen provecho!',
@@ -32,6 +33,7 @@ export default function FeriaPublica() {
   const [carrito, setCarrito] = useState<Record<string, number>>(() => leerLocal(CLAVE_CARRITO, {}))
   const [verCarrito, setVerCarrito] = useState(false)
   const [misPedidos, setMisPedidos] = useState<PedidoFeria[]>(() => leerLocal(CLAVE_PEDIDOS, []))
+  const [pagando, setPagando] = useState<string | null>(null)
 
   useEffect(() => {
     document.title = 'Feria de emprendedores'
@@ -135,13 +137,27 @@ export default function FeriaPublica() {
           </div>
           <div className="fe-pedidos">
             {misPedidos.map((p) => (
-              <article key={p.id} className={`fe-pedido fe-pedido--${p.estado}`}>
-                <strong className="fe-pedido__numero">{p.numero}</strong>
-                <div>
-                  <b>{p.stand}</b>
-                  <span>{ESTADO[p.estado]}</span>
+              <article key={p.id} className={`fe-pedido fe-pedido--${p.estado} ${pagando === p.id ? 'fe-pedido--pagando' : ''}`}>
+                <div className="fe-pedido__fila">
+                  <strong className="fe-pedido__numero">{p.numero}</strong>
+                  <div>
+                    <b>{p.stand}</b>
+                    <span>{p.pagoReportado ? 'Pago reportado' : ESTADO[p.estado]}</span>
+                  </div>
+                  <span className="fe-pedido__total">{usd(p.totalUsd)}</span>
                 </div>
-                <span className="fe-pedido__total">{usd(p.totalUsd)}</span>
+                {(p.estado === 'pendiente' || p.estado === 'aceptado' || p.estado === 'listo' || p.pagoReportado) &&
+                  (pagando === p.id || p.pagoReportado ? (
+                    <ReportarPago
+                      pedido={p}
+                      standId={p.standId}
+                      onActualizado={(n) => setMisPedidos((ps) => ps.map((x) => (x.id === n.id ? { ...x, ...n } : x)))}
+                    />
+                  ) : (
+                    <button className="fe-enlace fe-pedido__pagar" onClick={() => setPagando(p.id)}>
+                      Pagar desde el teléfono
+                    </button>
+                  ))}
               </article>
             ))}
           </div>
@@ -337,7 +353,7 @@ function CarritoFeria({
 
         {hechos ? (
           <div className="fe-hecho">
-            <p>Pasa por cada stand con tu número: te lo cobran y te lo entregan.</p>
+            <p>Paga cada pedido desde "Tus pedidos" (pago móvil, transferencia…) o en cada stand con tu número.</p>
             {hechos.map((p) => (
               <div key={p.id} className="fe-hecho__fila">
                 <strong className="fe-pedido__numero">{p.numero}</strong>
