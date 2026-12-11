@@ -799,3 +799,53 @@ a.whatsapp {
 .pedido-en-carrito button {
   padding: 0.1rem 0.5rem;
 }
+
+/* ---- Pasaporte de la feria en el carrito ---- */
+.pasaporte-abrir {
+  width: 100%;
+  border-style: dashed;
+}
+.pasaporte-caja {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  border: 1px dashed var(--accent);
+}
+.pasaporte-caja__titulo,
+.pasaporte-caja__elegido {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.pasaporte-caja__titulo button,
+.pasaporte-caja__elegido button {
+  padding: 0.1rem 0.5rem;
+}
+.pasaporte-caja__fila {
+  display: flex;
+  gap: 0.4rem;
+}
+.pasaporte-caja__fila input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+}
+.pasaporte-caja__premio {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border);
+}
+.pasaporte-caja p {
+  margin: 0;
+}
+.linea-descuento {
+  display: flex;
+  justify-content: space-between;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+.recibo__pasaporte {
+  margin-top: 0.4rem;
+  font-weight: 600;
+}

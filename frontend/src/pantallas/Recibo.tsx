@@ -1,5 +1,5 @@
 import { bs, usd } from '../formato'
-import { nombreMetodo, textoRecibo, type DatosRecibo } from '../recibo'
+import { mensajesPasaporte, nombreMetodo, textoRecibo, type DatosRecibo } from '../recibo'
 import type { Config } from '../tipos'
 
 const monto = (n: number, moneda: string) => (moneda === 'USD' ? usd(n) : bs(n))
@@ -29,13 +29,16 @@ export function Recibo({ datos: d, config, onCerrar }: { datos: DatosRecibo; con
               ))}
             </tbody>
           </table>
+          {d.descuentoUsd > 0 && (
+            <div className="recibo__fila"><span>🎁 Premio del pasaporte</span><span>−{usd(d.descuentoUsd)}</span></div>
+          )}
           <div className="recibo__total">
             <span>Total</span>
             <span>{usd(d.totalUsd)}<div className="pequeno">{bs(d.totalBs)}</div></span>
           </div>
           <div className="pequeno">Tasa: {bs(d.tasa)} por $</div>
           <div className="recibo__bloque">
-            <div>Pagó</div>
+            <div>{d.pagos.length ? 'Pagó' : 'Sin pago: lo cubrió el premio'}</div>
             {d.pagos.map((p, i) => (
               <div key={i} className="recibo__fila">
                 <span>{nombreMetodo(config, p.metodo)}{p.referencia && <span className="pequeno"> · ref. {p.referencia}</span>}</span>
@@ -51,6 +54,9 @@ export function Recibo({ datos: d, config, onCerrar }: { datos: DatosRecibo; con
               </>
             )}
           </div>
+          {mensajesPasaporte(d).map((m) => (
+            <div key={m} className="recibo__pasaporte">{m}</div>
+          ))}
           <footer className="pequeno">¡Gracias por tu compra!</footer>
         </article>
 

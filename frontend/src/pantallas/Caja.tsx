@@ -6,10 +6,12 @@ import { guardarCatalogo, useCola, vender } from '../cola'
 import { useRed } from '../red'
 import { ahoraVenezuela, bs, r2, STOCK_MINIMO, usd } from '../formato'
 import { LISTA_BASE, precioDe, totalUsd } from '../precios'
-import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Pedido, Producto, Tasa } from '../tipos'
+import { descuentoDe } from '../pasaporte'
+import type { Config, ItemVenta, ListaPrecios, Pago, ParteVuelto, Pedido, PremioConsultado, Producto, Tasa } from '../tipos'
 import { BotonVerQR } from '../catalogo'
 import { reciboDeLocal, reciboDeVenta, type DatosRecibo } from '../recibo'
 import { Cobro } from './Cobro'
+import { PasaporteCaja, type TarjetaVenta } from './PasaporteCaja'
 import { PanelPedidos, usePedidos } from './Pedidos'
 import { Recibo } from './Recibo'
 
@@ -32,6 +34,9 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
   /** Pedido del QR que se está cobrando (la venta lleva su pedidoId). */
   const [pedido, setPedido] = useState<Pedido | null>(null)
   const [verPedidos, setVerPedidos] = useState(false)
+  /** Pasaporte de la feria: sello y premio de esta venta. */
+  const [tarjeta, setTarjeta] = useState<TarjetaVenta | null>(null)
+  const [premio, setPremio] = useState<PremioConsultado | null>(null)
   const { pedidos, nuevos, limpiarNuevos, recargar: recargarPedidos } = usePedidos(standId)
   const { versionCatalogo } = useCola()
   const { enLinea } = useRed()
@@ -62,7 +67,10 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     () => Object.entries(carrito).map(([productoId, cantidad]) => ({ productoId, cantidad })),
     [carrito],
   )
-  const total = totalUsd(items, productos, listaId)
+  const subtotal = totalUsd(items, productos, listaId)
+  // El premio rebaja el total igual que en el backend; el cobro se cuadra contra lo rebajado.
+  const descuento = descuentoDe(premio, items, productos, listaId, subtotal)
+  const total = r2(subtotal - descuento.usd)
   const bsPorUsd = tasa?.bsPorUsd ?? 0
 
   function cambiar(p: Producto, delta: number) {
@@ -106,11 +114,19 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         vuelto,
         sinConexion: false,
         ...(pedido ? { pedidoId: pedido.id } : {}),
+        ...(tarjeta ? { tarjetaCodigo: tarjeta.codigo } : {}),
+        ...(premio ? { recompensaCodigo: premio.codigo } : {}),
       }
       const r = await vender(nueva)
       setPedido(null)
+      setTarjeta(null)
+      setPremio(null)
       if (r.tipo === 'en_linea') recargarPedidos()
-      setRecibo(r.tipo === 'en_linea' ? reciboDeVenta(r.venta, standNombre) : reciboDeLocal(nueva, productos, standNombre))
+      setRecibo(
+        r.tipo === 'en_linea'
+          ? reciboDeVenta(r.venta, standNombre)
+          : reciboDeLocal(nueva, productos, standNombre, descuento.usd),
+      )
       setCarrito({})
       setVentaId(null)
       setAviso(
@@ -122,6 +138,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.codigo === 'SIN_STOCK') cargar()
+        if (e.codigo === 'RECOMPENSA_USADA') setPremio(null)
         throw new Error(mensajeErrorVenta(e.codigo, e.message))
       }
       throw new Error(mensajeDeError(e))
@@ -227,6 +244,24 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
           )
         })}
 
+        {items.length > 0 && (
+          <PasaporteCaja
+            enLinea={enLinea}
+            tarjeta={tarjeta}
+            premio={premio}
+            descuentoUsd={descuento.usd}
+            errorDescuento={descuento.error}
+            onTarjeta={setTarjeta}
+            onPremio={setPremio}
+          />
+        )}
+
+        {descuento.usd > 0 && (
+          <div className="linea-descuento">
+            <span>Subtotal {usd(subtotal)}</span>
+            <span>🎁 −{usd(descuento.usd)}</span>
+          </div>
+        )}
         <div className="total">
           <span>Total</span>
           <span>
@@ -250,7 +285,7 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
         ) : (
           <button
             className="primario grande"
-            disabled={items.length === 0 || !tasa || !config}
+            disabled={items.length === 0 || !tasa || !config || !!descuento.error}
             onClick={() => {
               setAviso(null)
               setVentaId(crypto.randomUUID())

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { aUsd, calcularVuelto, deUsd, resumirPagos, validarCobro } from '../cobro'
+import { aUsd, calcularVuelto, deUsd, resumirPagos, TOLERANCIA_USD, validarCobro } from '../cobro'
 import { aNumero, bs, r2, usd } from '../formato'
 import type { Config, Moneda, Pago, ParteVuelto } from '../tipos'
 
@@ -47,7 +47,9 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
       ...(m?.pideReferencia ? { referencia: l.referencia.trim() } : {}),
     }
   }
-  const pagos = lineas.map(aPago)
+  // Si un premio deja el total en 0, las líneas vacías no cuentan: se registra sin pagos.
+  const totalCero = totalUsd <= TOLERANCIA_USD
+  const pagos = lineas.map(aPago).filter((p) => !totalCero || p.monto > 0)
   const resumen = resumirPagos(pagos, totalUsd, tasa, metodos)
   const escritas: ParteVuelto[] = partes.map((p) => ({ moneda: p.moneda, monto: r2(aNumero(p.monto)) }))
   const vuelto = calcularVuelto(resumen.sobraUsd, escritas, monedaUltima, tasa)
@@ -83,6 +85,7 @@ export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props
 
   return (
     <div className="cobro">
+      {totalCero && <p className="exito">🎁 El premio cubre todo: no hay que cobrar nada.</p>}
       <h3>Pagos</h3>
       {lineas.map((l) => {
         const m = metodos.find((x) => x.id === l.metodo)
