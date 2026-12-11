@@ -24,6 +24,7 @@ import './App.css'
 import { setMonedas } from './monedas'
 import { Cuentas, CuentasFeria } from './pantallas/Cuentas'
 import { Monedas } from './pantallas/Monedas'
+import { useCadaRato } from './vivo'
 
 type Vista = 'caja' | 'ventas' | 'turno' | 'inventario' | 'catalogo' | 'reporte' | 'tasa' | 'sync' | 'pasaporte' | 'stands' | 'general' | 'cuentas' | 'monedas'
 
@@ -141,13 +142,13 @@ function App() {
     }
   }, [salir])
 
-  // Al entrar, al volver la conexión y cada minuto (la tasa automática puede cambiar).
+  // Al entrar, al volver la conexión, al volver a la pestaña y cada 15 s: la tasa y los
+  // métodos de pago o monedas que cambie otro dispositivo llegan aquí sin recargar.
   useEffect(() => {
     if (!sesion || !enLinea) return
     refrescar()
-    const id = setInterval(refrescar, 60_000)
-    return () => clearInterval(id)
   }, [sesion, enLinea, refrescar])
+  useCadaRato(refrescar, 15_000, !!sesion)
 
   // Latido de esta caja para el panel de sincronización del organizador.
   useLatido(sesion?.usuario.rol === 'emprendedor' ? sesion.usuario.standId : null, `Caja de ${sesion?.usuario.nombre ?? ''}`)

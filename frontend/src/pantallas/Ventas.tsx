@@ -7,6 +7,7 @@ import { reciboDeLocal, reciboDeVenta, type DatosRecibo } from '../recibo'
 import { useRed } from '../red'
 import type { Config, Producto, Venta } from '../tipos'
 import { Recibo } from './Recibo'
+import { useCadaRato } from '../vivo'
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -37,6 +38,7 @@ export function Ventas({ standId, standNombre, config }: { standId: string; stan
     if (enLinea) cargar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [standId, enLinea, cola.length])
+  useCadaRato(cargar, 15_000) // las ventas de las otras cajas del stand
 
   async function anular(v: Venta) {
     const motivo = prompt(`¿Por qué anulas la venta #${reciboDeVenta(v, '').numero} de ${usd(v.totalUsd)}?\nEl stock se devuelve.`)

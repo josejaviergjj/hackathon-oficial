@@ -6,6 +6,7 @@ import type { Alerta, Config, MontoPorMetodo, PorMoneda, ReporteGeneral, Reporte
 import { enMoneda, porUsd } from '../monedas'
 import { Barras } from './Barras'
 import { Cifra } from '../cifra'
+import { useCadaRato } from '../vivo'
 
 
 function useReporte<T>(cargar: (fecha: string) => Promise<T>, deps: unknown[]) {
@@ -13,6 +14,9 @@ function useReporte<T>(cargar: (fecha: string) => Promise<T>, deps: unknown[]) {
   const [fecha, setFecha] = useState(diaVenezuela())
   const [datos, setDatos] = useState<T | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Se vuelve a pedir cada 15 s: así se ven las ventas de las otras cajas del stand.
+  const [vuelta, setVuelta] = useState(0)
+  useCadaRato(() => setVuelta((v) => v + 1), 15_000)
 
   useEffect(() => {
     if (!enLinea) return
@@ -24,7 +28,7 @@ function useReporte<T>(cargar: (fecha: string) => Promise<T>, deps: unknown[]) {
       vivo = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fecha, enLinea, ...deps])
+  }, [fecha, enLinea, vuelta, ...deps])
 
   return { fecha, setFecha, datos, error, enLinea }
 }

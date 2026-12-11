@@ -15,6 +15,7 @@ import { Icono } from '../iconos'
 import { enMoneda } from '../monedas'
 import { useRed } from '../red'
 import type { Config, Cuenta, CuentaNueva, CuentasStand, DatosCobro, LibroCuenta, ResumenCuentas } from '../tipos'
+import { useCadaRato } from '../vivo'
 
 type Accion =
   | { tipo: 'ingreso' | 'retiro' | 'transferir'; cuenta: Cuenta }
@@ -39,11 +40,14 @@ export function CuentasFeria({ config }: { config: Config | null }) {
   const [error, setError] = useState<string | null>(null)
   const [standId, setStandId] = useState<string | null>(null)
 
-  useEffect(() => {
+  const cargarResumen = () =>
     getResumenCuentas()
       .then(setResumen)
       .catch((e) => setError(mensajeDeError(e)))
+  useEffect(() => {
+    cargarResumen()
   }, [standId])
+  useCadaRato(cargarResumen, 15_000, !standId)
 
   if (standId)
     return (
@@ -113,6 +117,7 @@ export function Cuentas({ standId, config }: { standId: string; config: Config |
   useEffect(() => {
     cargar()
   }, [cargar])
+  useCadaRato(cargar, 15_000)
 
   if (!enLinea && !datos) return <p className="aviso">Las cuentas necesitan internet.</p>
   if (error && !datos) return <p className="error">{error}</p>
@@ -427,6 +432,7 @@ function Libro({ cuentaId, moneda, onCambio }: { cuentaId: string; moneda: strin
   useEffect(() => {
     cargar()
   }, [cargar])
+  useCadaRato(cargar, 15_000)
 
   async function anular(id: string) {
     const motivo = prompt('¿Por qué anulas este movimiento?')
