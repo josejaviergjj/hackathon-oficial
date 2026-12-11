@@ -289,6 +289,11 @@ export function Caja({ standId, standNombre, tasa, config }: Props) {
             config={config}
             onConfirmar={confirmar}
             onCancelar={() => setVentaId(null)}
+            pagoInicial={
+              pedido?.pagoReportado && pedido.pagoReportado.estado !== 'rechazado'
+                ? { metodo: pedido.pagoReportado.metodo, monto: pedido.pagoReportado.monto, referencia: pedido.pagoReportado.referencia }
+                : null
+            }
           />
         ) : (
           <button

@@ -11,6 +11,8 @@ interface Props {
   config: Config
   onConfirmar: (pagos: Pago[], vuelto: ParteVuelto[]) => Promise<void>
   onCancelar: () => void
+  /** Pago que el comprador ya reportó (pedido del QR): se precarga. */
+  pagoInicial?: { metodo: string; monto: number; referencia: string } | null
 }
 
 interface LineaPago {
@@ -28,10 +30,12 @@ interface ParteEscrita {
 let contador = 0
 
 /** Cobro mixto (varios pagos) y vuelto mixto ($ y Bs). */
-export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar }: Props) {
+export function Cobro({ totalUsd, tasa, config, onConfirmar, onCancelar, pagoInicial }: Props) {
   const metodos = config.metodosPago
   const [lineas, setLineas] = useState<LineaPago[]>([
-    { clave: ++contador, metodo: metodos[0]?.id ?? '', monto: '', referencia: '' },
+    pagoInicial && metodos.some((m) => m.id === pagoInicial.metodo)
+      ? { clave: ++contador, metodo: pagoInicial.metodo, monto: String(pagoInicial.monto).replace('.', ','), referencia: pagoInicial.referencia }
+      : { clave: ++contador, metodo: metodos[0]?.id ?? '', monto: '', referencia: '' },
   ])
   const [partes, setPartes] = useState<ParteEscrita[]>([])
   const [monedaUltima, setMonedaUltima] = useState<Moneda>('USD')

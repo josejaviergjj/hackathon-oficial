@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { cambiarEstadoPedido, getPedidos, mensajeDeError } from '../api'
+import { cambiarEstadoPedido, getPedidos, mensajeDeError, revisarPagoPedido } from '../api'
 import { CLAVES, guardar, leer } from '../almacenLocal'
 import { usd } from '../formato'
+import { enMoneda } from '../monedas'
 import { useRed } from '../red'
 import type { Pedido } from '../tipos'
 
@@ -125,6 +126,24 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
             ))}
           </ul>
           {p.nota && <p className="pedido__nota">Nota: {p.nota}</p>}
+          {p.pagoReportado && (
+            <PagoReportadoVista
+              pedido={p}
+              enLinea={enLinea}
+              onRevisar={async (estado, motivo) => {
+                setOcupado(p.id)
+                setError(null)
+                try {
+                  await revisarPagoPedido(p.id, estado, motivo)
+                } catch (e) {
+                  setError(mensajeDeError(e))
+                } finally {
+                  setOcupado(null)
+                  onCambio()
+                }
+              }}
+            />
+          )}
           <div className="pedido__pie">
             <strong>{usd(p.totalUsd)}</strong>
             <div className="acciones">
@@ -134,6 +153,61 @@ export function PanelPedidos({ pedidos, cobrandoId, onCobrar, onCambio }: Props)
           </div>
         </article>
       ))}
+    </div>
+  )
+}
+
+const ESTADO_PAGO = { por_verificar: 'Por verificar', verificado: 'Verificado', rechazado: 'Rechazado' } as const
+
+/** Pago móvil que el comprador reportó desde el QR: el stand lo mira en su banco y lo verifica o rechaza. */
+function PagoReportadoVista({
+  pedido,
+  enLinea,
+  onRevisar,
+}: {
+  pedido: Pedido
+  enLinea: boolean
+  onRevisar: (estado: 'verificado' | 'rechazado', motivo?: string) => void
+}) {
+  const r = pedido.pagoReportado!
+  const [verCaptura, setVerCaptura] = useState(false)
+  return (
+    <div className={`pago-reportado pago-reportado--${r.estado}`}>
+      <div className="pago-reportado__cabeza">
+        <strong>{r.nombre} reportado</strong>
+        <span className="etiqueta">{ESTADO_PAGO[r.estado]}</span>
+      </div>
+      <div className="pago-reportado__datos">
+        <span>{enMoneda(r.monto, r.moneda)} <span className="muted pequeno">({usd(r.montoUsd)})</span></span>
+        <span>Ref. <strong>{r.referencia}</strong>{r.banco && ` · ${r.banco}`}</span>
+      </div>
+      {r.faltaUsd > 0.009 && <p className="aviso pequeno">Faltan {usd(r.faltaUsd)} para cubrir el pedido.</p>}
+      {r.motivo && <p className="muted pequeno">Motivo: {r.motivo}</p>}
+      {r.captura && (
+        <button className="pago-reportado__captura" onClick={() => setVerCaptura(true)} aria-label="Ver la captura del pago">
+          <img src={r.captura} alt="Captura del pago" />
+        </button>
+      )}
+      {r.estado === 'por_verificar' && (
+        <div className="acciones">
+          <button disabled={!enLinea} onClick={() => onRevisar('verificado')}>Verificar</button>
+          <button
+            className="peligro"
+            disabled={!enLinea}
+            onClick={() => {
+              const motivo = prompt('¿Por qué lo rechazas? (p. ej. no aparece en el banco)')
+              if (motivo !== null) onRevisar('rechazado', motivo.trim() || undefined)
+            }}
+          >
+            Rechazar
+          </button>
+        </div>
+      )}
+      {verCaptura && r.captura && (
+        <div className="ventana-fondo" onClick={() => setVerCaptura(false)}>
+          <img className="pago-reportado__grande" src={r.captura} alt="Captura del pago" />
+        </div>
+      )}
     </div>
   )
 }
