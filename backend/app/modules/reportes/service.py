@@ -15,6 +15,7 @@ from app.core.deps import Usuario, exigir_acceso_al_stand
 from app.core.dinero import r2
 from app.db.almacen import almacen
 from app.modules.caja.service import sesion_del_dia
+from app.modules.catalogo.service import stock_bajo
 from app.modules.config.service import metodo as buscar_metodo
 from app.modules.stands.service import obtener as obtener_stand
 from app.modules.ventas.service import dia_de
@@ -86,8 +87,9 @@ def reporte_stand(usuario: Usuario, stand_id: str, fecha: str | None) -> dict:
     fecha = fecha or hoy()
     with almacen.leer() as db:
         caja = sesion_del_dia(db, stand_id, fecha)
+        bajos = stock_bajo([p for p in db["productos"].values() if p["standId"] == stand_id])
     return {"standId": stand_id, "nombre": stand["nombre"], "fecha": fecha,
-            **_resumen(*_del_dia(fecha, stand_id)), "caja": caja}
+            **_resumen(*_del_dia(fecha, stand_id)), "caja": caja, "stockBajo": bajos}
 
 
 def reporte_general(fecha: str | None) -> dict:
@@ -96,6 +98,7 @@ def reporte_general(fecha: str | None) -> dict:
     with almacen.leer() as db:
         stands = sorted(db["stands"].values(), key=lambda s: s["nombre"])
         tasa = db["tasa"]["bsPorUsd"]
+        bajos = stock_bajo(list(db["productos"].values()))
     por_stand = []
     for s in stands:
         propias = [v for v in ventas if v["standId"] == s["id"]]
@@ -103,4 +106,4 @@ def reporte_general(fecha: str | None) -> dict:
                           "totalUsd": r2(sum(v["totalUsd"] for v in propias)),
                           "totalBs": r2(sum(v["totalBs"] for v in propias))})
     por_stand.sort(key=lambda s: -s["totalUsd"])
-    return {"fecha": fecha, "tasa": tasa, **_resumen(ventas, rechazadas), "stands": por_stand}
+    return {"fecha": fecha, "tasa": tasa, **_resumen(ventas, rechazadas), "stands": por_stand, "stockBajo": bajos}

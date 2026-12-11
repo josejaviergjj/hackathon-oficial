@@ -40,7 +40,7 @@ def sembrar(almacen: Almacen) -> None:
         ]:
             db["productos"][pid] = {
                 "id": pid, "standId": stand, "nombre": nombre,
-                "precioUsd": precio, "stock": stock, "emoji": emoji, "precios": {},
+                "precioUsd": precio, "stock": stock, "emoji": emoji, "precios": {}, "stockMinimo": 3,
             }
 
         # Una lista de precios de ejemplo: al mayor, más barato.
