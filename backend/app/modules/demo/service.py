@@ -143,6 +143,35 @@ def cargar(reiniciar: bool = True) -> dict:
     ]
     resultado = sincronizacion.sincronizar(luis, lote, dispositivo)
 
+    # Cuentas: el efectivo arranca con el fondo de la caja; el pago móvil cae en Banesco con sus datos.
+    from app.modules.cuentas import service as cuentas
+    from app.modules.pedidos import service as pedidos
+    fondos = {"st-arepas": {"USD": 10, "BS": 2000, "COP": 20000}, "st-cafe": {"USD": 5, "BS": 1000}}
+    pago_movil = {"st-arepas": ("Banesco", "Banesco (0134)", "04141234567", "V-12345678", "Carmen Rivas"),
+                  "st-cafe": ("Mercantil", "Mercantil (0105)", "04245550199", "V-9876543", "Luis Méndez")}
+    for usuario, stand in ((carmen, "st-arepas"), (luis, "st-cafe")):
+        for cuenta in cuentas.listar(usuario, stand)["cuentas"]:
+            if cuenta["esEfectivo"] and cuenta["moneda"] in fondos[stand]:
+                cuentas.editar(usuario, cuenta["id"], {"saldoInicial": fondos[stand][cuenta["moneda"]]})
+            if cuenta["metodos"] == ["pago_movil"]:
+                nombre, banco, telefono, cedula, titular = pago_movil[stand]
+                cuentas.editar(usuario, cuenta["id"], {"nombre": nombre, "datosCobro": {
+                    "banco": banco, "telefono": telefono, "documento": cedula, "titular": titular}})
+    for nombre, moneda, metodo, inicial in (("Caja €", "EUR", "euros", 0), ("Caja pesos", "COP", "pesos", 20000)):
+        try:
+            cuentas.crear(carmen, "st-arepas", {"nombre": nombre, "moneda": moneda, "esEfectivo": True,
+                                                "metodos": [metodo], "saldoInicial": inicial})
+        except Exception:  # ya estaba (demo sin reiniciar)
+            pass
+    caja_usd = next(c for c in cuentas.listar(carmen, "st-arepas")["cuentas"] if c["nombre"] == "Caja $")
+    cuentas.mover(carmen, caja_usd["id"], "retiro", 3, "Hielo y servilletas")
+
+    # Un pedido desde el QR con el pago móvil reportado por el comprador, esperando verificación.
+    pedido = pedidos.crear("st-arepas", {"nombre": "José", "telefono": "04121112233"},
+                           [{"productoId": "p-reina", "cantidad": 2}], "Sin cebolla")
+    pedidos.reportar_pago(pedido["id"], {"metodo": "pago_movil", "referencia": "55120034",
+                                         "monto": round(7 * tasa, 2), "banco": "Venezuela"})
+
     with almacen.transaccion() as db:
         db["meta"] = {**(db.get("meta") or {}), "origen": "demo"}
         resumen = {
