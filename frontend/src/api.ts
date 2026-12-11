@@ -25,7 +25,7 @@ import type {
   Tasa,
   Usuario,
   Venta,
-  VentaNueva, Cuenta, MetodoPago, CuentaNueva, CuentasStand, LibroCuenta, MonedaConfig, ResumenCuentas } from './tipos'
+  VentaNueva, Cuenta, DatosCobro, MetodoPago, CuentaNueva, CuentasStand, LibroCuenta, MonedaConfig, ResumenCuentas } from './tipos'
 
 export const API_URL: string =
   import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api'
@@ -247,9 +247,17 @@ export const editarMoneda = (codigo: string, m: Partial<Pick<MonedaConfig, 'nomb
   request<MonedaConfig>('PUT', `/monedas/${encodeURIComponent(codigo)}`, m)
 export const getMetodosPago = (standId?: string | null) =>
   request<MetodoPago[]>('GET', `/metodos-pago?inactivos=true${standId ? `&standId=${encodeURIComponent(standId)}` : ''}`)
-export const crearMetodoPago = (m: Omit<MetodoPago, 'id' | 'activo'>) => request<MetodoPago>('POST', '/metodos-pago', m)
-export const editarMetodoPago = (id: string, m: Partial<Pick<MetodoPago, 'nombre' | 'daVuelto' | 'pideReferencia' | 'activo'>>) =>
+export const crearMetodoPago = (m: Omit<MetodoPago, 'id' | 'activo' | 'deFabrica'> & { datosCobro?: DatosCobro }) =>
+  request<MetodoPago & { cuentaId?: string }>('POST', '/metodos-pago', m)
+export const editarMetodoPago = (id: string, m: Partial<Pick<MetodoPago, 'nombre' | 'daVuelto' | 'pideReferencia' | 'activo' | 'aDistancia' | 'ayuda'>>) =>
   request<MetodoPago>('PUT', `/metodos-pago/${encodeURIComponent(id)}`, m)
+
+// ---- Borrar y recuperar stands (organizador) ----
+export const borrarStand = (id: string) =>
+  request<{ ok: boolean; modo: 'borrado' | 'archivado'; ventas: number }>('DELETE', `/stands/${encodeURIComponent(id)}`)
+export const getStandsArchivados = () =>
+  request<{ standId: string; nombre: string; ventas: number; en: string }[]>('GET', '/stands/archivados')
+export const restaurarStand = (id: string) => request<Stand>('POST', `/stands/${encodeURIComponent(id)}/restaurar`)
 
 // ---- Pago reportado por el comprador ----
 export const revisarPagoPedido = (id: string, estado: 'verificado' | 'rechazado', motivo?: string) =>

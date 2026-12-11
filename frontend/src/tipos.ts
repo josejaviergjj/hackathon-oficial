@@ -202,6 +202,11 @@ export interface MetodoPago {
   activo?: boolean
   /** null = para todos los stands. */
   standId?: string | null
+  /** El comprador lo paga desde su teléfono: sale en el QR y se puede reportar. */
+  aDistancia?: boolean
+  /** Cómo se paga (texto para el comprador). */
+  ayuda?: string | null
+  deFabrica?: boolean
 }
 export interface Config {
   monedas: Moneda[]
