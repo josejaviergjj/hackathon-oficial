@@ -12,7 +12,9 @@ from app.db.semilla import sembrar
 from app.core.config import TASA_AUTOMATICA
 from app.modules.tasa.service import arrancar_vigia
 from app.modules.auth.router import router as auth_router
+from app.modules.catalogo.router import router as catalogo_router
 from app.modules.config.router import router as config_router
+from app.modules.stands.router import router as stands_router
 from app.modules.tasa.router import router as tasa_router
 
 
@@ -42,7 +44,7 @@ def health():
     return {"ok": True}
 
 
-for modulo in (config_router, auth_router, tasa_router):
+for modulo in (config_router, auth_router, tasa_router, stands_router, catalogo_router):
     api.include_router(modulo)
 
 app.include_router(api)
