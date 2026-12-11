@@ -7,6 +7,7 @@ import { Icono, type NombreIcono } from './iconos'
 import { useLatido } from './latido'
 import { PanelPasaporte } from './pasaporteFeria'
 import { PanelSincronizacion } from './pantallas/Sincronizacion'
+import { AvisoReinicio } from './pantallas/Respaldo'
 import { Caja } from './pantallas/Caja'
 import { AvisoRechazadas, IndicadorConexion } from './pantallas/Conexion'
 import { useCola } from './cola'
@@ -232,6 +233,7 @@ function App() {
 
       <main className="contenido">
         {usuario.standId && <AvisoRechazadas standId={usuario.standId} />}
+        {usuario.rol === 'organizador' && <AvisoReinicio />}
         {!config && <p className="muted">Cargando configuración…</p>}
         {standVisto ? (
           <>

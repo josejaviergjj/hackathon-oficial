@@ -17,6 +17,7 @@ export const CLAVES = {
   mock: 'caja.mock.db.v2',
   dispositivo: 'caja.dispositivo',
   menuPlegado: 'caja.menuPlegado',
+  respaldo: 'caja.respaldo',
   ultimaSincronizacion: 'caja.ultimaSincronizacion',
 } as const
 

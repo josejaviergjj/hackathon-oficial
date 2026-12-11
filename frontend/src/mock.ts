@@ -46,6 +46,9 @@ interface Db {
   pasaportes: Pasaporte[]
   dispositivos: (Latido & { usuario: string; ultimoLatido: string })[]
   sincronizaciones: Omit<Sincronizacion, 'stand'>[]
+  /** Cuándo "arrancó" este servidor falso (cambia al cargar la demo o al reiniciarlo a mano). */
+  creadosEn?: string
+  origen?: string
 }
 
 const CONFIG: Config = {
@@ -374,7 +377,8 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
     return metodo === m && pp.length === partes.length && pp.every((x, i) => x.startsWith(':') || x === partes[i])
   }
 
-  if (es('GET', '/health')) return ok({ ok: true })
+  if (es('GET', '/health'))
+    return ok({ ok: true, datos: { creadosEn: db.creadosEn, origen: db.origen ?? 'semilla', ventas: db.ventas.length } })
   if (es('GET', '/config')) return ok(CONFIG)
   if (es('POST', '/auth/login')) {
     const u = db.usuarios.find((x) => x.usuario === cuerpo?.usuario && x.clave === cuerpo?.clave)
@@ -557,6 +561,25 @@ function atender(db: Db, metodo: string, url: string, cuerpo: any, token: string
       })
     }
     return ok({ resultados, productos: db.productos.filter((p) => p.standId === standId) })
+  }
+  if (es('GET', '/respaldo')) {
+    soloOrganizador(u)
+    const { creadosEn: _c, origen: _o, ...datos } = db
+    return ok({ version: 1, creadoEn: new Date().toISOString(), datosCreadosEn: db.creadosEn, datos })
+  }
+  if (es('POST', '/respaldo')) {
+    soloOrganizador(u)
+    const datos = cuerpo?.datos as Db | undefined
+    if (!datos?.ventas) throw new Fallo(400, 'RESPALDO_INVALIDO', 'Ese respaldo no sirve.')
+    const nuevas = db.ventas.filter((v) => !datos.ventas.some((x) => x.id === v.id))
+    Object.assign(db, datos, { ventas: [...datos.ventas, ...nuevas], origen: 'restaurado' })
+    return ok({ ok: true, ventas: db.ventas.length, ventasQueLlegaronDespues: nuevas.length, datos: {} })
+  }
+  if (es('POST', '/demo/cargar')) {
+    soloOrganizador(u)
+    Object.assign(db, semilla(), { creadosEn: new Date().toISOString(), origen: 'demo' })
+    return ok({ ok: true, ventas: 0, anuladas: 0, totalUsd: 0, pasaportes: db.pasaportes.length, premios: 2, sincronizacion: [],
+      pasaporteDemo: { codigo: 'PF-DEMO', llave: 'demo', nombre: 'Ana Pérez' } })
   }
   if (es('POST', '/dispositivos/latido')) {
     const l = cuerpo as Latido
@@ -754,6 +777,7 @@ export async function responderFalso(
   db.pasaportes ??= semillaPasaportes()
   db.dispositivos ??= []
   db.sincronizaciones ??= []
+  db.creadosEn ??= new Date().toISOString()
   try {
     const r = atender(db, metodo, url, structuredClone(cuerpo), token)
     guardar(CLAVES.mock, db)

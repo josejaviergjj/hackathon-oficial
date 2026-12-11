@@ -120,7 +120,34 @@ async function llamar<T>(metodo: string, ruta: string, cuerpo?: unknown): Promis
 }
 
 // ---- Endpoints (uno por línea de CONTRATO.md) ----
-export const getHealth = () => request<{ ok: boolean }>('GET', '/health')
+export interface EstadoDatos {
+  creadosEn: string
+  origen: 'semilla' | 'demo' | string
+  restauradosEn?: string | null
+  ventas?: number
+}
+export const getHealth = () => request<{ ok: boolean; datos?: EstadoDatos }>('GET', '/health')
+
+// ---- Respaldo y datos de demo (CONTRATO.md "Que no se pierdan los datos") ----
+export interface Respaldo {
+  version: number
+  creadoEn: string
+  datosCreadosEn: string
+  datos: Record<string, unknown>
+}
+export const getRespaldo = () => request<Respaldo>('GET', '/respaldo')
+export const restaurarRespaldo = (r: Respaldo) =>
+  request<{ ok: boolean; ventas: number; ventasQueLlegaronDespues: number }>('POST', '/respaldo', r)
+export interface ResultadoDemo {
+  ok: boolean
+  ventas: number
+  anuladas: number
+  totalUsd: number
+  pasaportes: number
+  premios: number
+  pasaporteDemo?: { codigo: string; llave: string; nombre: string }
+}
+export const cargarDemo = () => request<ResultadoDemo>('POST', '/demo/cargar', { reiniciar: true })
 export const getConfig = () => request<Config>('GET', '/config')
 
 export const login = (usuario: string, clave: string) =>

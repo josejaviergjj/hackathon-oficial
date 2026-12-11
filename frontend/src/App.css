@@ -1637,3 +1637,50 @@ a.whatsapp {
   background: transparent;
   border: 2px solid var(--muted);
 }
+
+/* Respaldo: aviso de reinicio del servidor y datos de demo */
+.aviso-banda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radio);
+  border: 1px solid var(--border);
+}
+.aviso-banda p {
+  margin: 0.25rem 0 0;
+}
+.aviso-banda--error {
+  background: var(--bad-soft);
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+}
+.aviso-banda--exito {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  color: var(--text);
+}
+.aviso-banda__acciones {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.demo {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface) 60%);
+}
+.demo h3 {
+  margin: 0 0 0.25rem;
+}
+.demo p {
+  margin: 0;
+}
+.codigo {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.04em;
+}

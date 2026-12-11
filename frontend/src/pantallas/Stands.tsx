@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { crearStand, getStands, mensajeDeError } from '../api'
 import { useRed } from '../red'
 import type { Stand } from '../tipos'
+import { TarjetaDemo } from './Respaldo'
 
 /** Organizador: ver y crear stands (cada stand trae su usuario emprendedor). */
 export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => void }) {
@@ -37,6 +38,8 @@ export function Stands({ onVerReporte }: { onVerReporte: (standId: string) => vo
   return (
     <div className="pantalla">
       {!enLinea && <p className="aviso">Sin conexión.</p>}
+
+      <TarjetaDemo />
 
       <form className="tarjeta" onSubmit={crear}>
         <h3>Nuevo stand</h3>
